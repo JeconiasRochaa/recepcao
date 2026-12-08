@@ -13,13 +13,20 @@ import { useAuth } from '@/context/AuthContext';
 import { useInatividade } from '@/hooks/useInatividade';
 import { tituloDaRota } from '@/lib/nav';
 import { useData } from '@/context/DataContext';
+import { useTema } from '@/context/ThemeContext';
+import { CenaNatal, Luzes, MonteNeve, useNatal } from '@/natal/Natal';
 import { CONFIG } from '@/lib/constants';
 import { podeFazer } from '@/lib/permissions';
 import { limparLogsAntigos } from '@/services/logs';
 import { limparRegistrosAntigos } from '@/services/registros';
 import { salvarConfig } from '@/services/config';
 
+/** Na tela inicial as renas correm sobre o montinho de neve no rodapé. */
+const chaoInicio = (host: HTMLElement) => host.clientHeight - 24;
+
 export function AppShell() {
+  const natal = useNatal();
+  const { tema } = useTema();
   const { perfil, logout } = useAuth();
   const { pathname } = useLocation();
   const [gaveta, setGaveta] = useState(false);
@@ -45,7 +52,14 @@ export function AppShell() {
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground">Ir para o conteúdo</a>
       <Sidebar aberta={gaveta} onFechar={() => setGaveta(false)} recolhida={recolhida}
         onRecolher={() => setRecolhida((r) => { try { localStorage.setItem('hrpi-menu', r ? '0' : '1'); } catch { /* */ } return !r; })} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* Natal: fio de luzes baixo, sobre a borda do cabeçalho (não invade os controles) */}
+        {natal && <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-0"><Luzes compacto /></div>}
+        {natal && pathname === '/' && (
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 top-16 z-10 overflow-hidden">
+            <CenaNatal cor={tema === 'dark' ? '255,255,255' : '96,140,200'} densidade={70} chao={chaoInicio} /><MonteNeve />
+          </div>
+        )}
         <header className="z-20 flex h-16 shrink-0 items-center gap-3 border-b bg-card/85 px-4 backdrop-blur lg:px-8">
           <Button variant="ghost" size="icon-md" className="lg:hidden" onClick={() => setGaveta(true)} aria-label="Abrir menu"><Menu className="h-5 w-5" /></Button>
           <h2 className="hidden shrink-0 text-sm font-semibold text-muted-foreground xl:block">{tituloDaRota(pathname)}</h2>

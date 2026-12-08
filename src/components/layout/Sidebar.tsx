@@ -10,12 +10,17 @@ import { useData } from '@/context/DataContext';
 import { agruparDuplicados, pendentesPresenca } from '@/lib/stats';
 import { Tip } from '@/components/ui/tooltip';
 import { HOSPITAL_NOME, VERSAO } from '@/lib/constants';
+import { Gorro, useNatal } from '@/natal/Natal';
 
 function Logo({ src, compacto }: { src?: string | null; compacto?: boolean }) {
+  const natal = useNatal();
   return (
-    <div className="flex items-center gap-3 overflow-hidden">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/10 ring-1 ring-white/10">
-        {src ? <img src={src} alt="Logo do hospital" className="h-full w-full object-contain p-1" /> : <HeartPulse className="h-5 w-5 text-teal-300" aria-hidden />}
+    <div className={cn('flex items-center gap-3', natal ? 'overflow-visible' : 'overflow-hidden')}>
+      <span className="relative shrink-0">
+        <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg bg-white/10 ring-1 ring-white/10">
+          {src ? <img src={src} alt="Logo do hospital" className="h-full w-full object-contain p-1" /> : <HeartPulse className="h-5 w-5 text-teal-300" aria-hidden />}
+        </span>
+        {natal && <Gorro />}
       </span>
       {!compacto && (
         <div className="min-w-0 leading-tight">

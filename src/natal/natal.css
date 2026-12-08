@@ -1,0 +1,34 @@
+/* ===== Decoração de Natal ===== (tudo decorativo: pointer-events:none, nunca atrapalha o uso do sistema) */
+.nt-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.nt-esmaecer { -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 55%, transparent 100%); }
+
+/* pisca-pisca */
+.nt-luzes { position: absolute; left: 0; right: 0; top: 0; overflow: hidden; pointer-events: none; line-height: 0; }
+.nt-l { animation: nt-a 2.4s ease-in-out infinite; }
+.nt-l.p1 { animation-name: nt-b; }
+.nt-l.p2 { animation-name: nt-c; }
+@keyframes nt-a { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes nt-b { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+@keyframes nt-c { 0%, 40% { opacity: 1; } 55%, 75% { opacity: .3; } 90%, 100% { opacity: 1; } }
+
+/* bolas penduradas (só transform → GPU) */
+.nt-bolas { position: absolute; top: 0; z-index: 2; display: flex; align-items: flex-start; gap: 30px; pointer-events: none; }
+.nt-bola { display: block; transform-origin: 50% 0; will-change: transform; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); animation: nt-balanco 5.2s ease-in-out infinite alternate; }
+.nt-bola:nth-child(2) { animation-duration: 6.4s; animation-delay: -2.1s; }
+.nt-bola:nth-child(3) { animation-duration: 4.6s; animation-delay: -1s; }
+.nt-bola:nth-child(4) { animation-duration: 5.8s; animation-delay: -3.3s; }
+@keyframes nt-balanco { from { transform: rotate(-4.5deg); } to { transform: rotate(4.5deg); } }
+
+/* gorro de Papai Noel */
+.nt-gorro { position: absolute; right: -9px; top: -13px; width: 28px; height: 24px; transform: rotate(14deg); pointer-events: none; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .35)); }
+
+/* montinho de neve */
+.nt-monte { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 44px; pointer-events: none; fill: #fff; opacity: .95; filter: drop-shadow(0 -2px 4px rgba(90, 130, 190, .25)); }
+.dark .nt-monte { fill: #c9dcf5; opacity: .16; filter: none; }
+
+/* selo "Boas festas" */
+.nt-selo { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: #8a1426; background: linear-gradient(135deg, rgba(215, 38, 61, .12), rgba(240, 208, 120, .28)); border: 1px solid rgba(215, 38, 61, .25); }
+.dark .nt-selo { color: #ffe3a3; background: linear-gradient(135deg, rgba(215, 38, 61, .25), rgba(240, 208, 120, .14)); border-color: rgba(240, 208, 120, .35); }
+
+@media (prefers-reduced-motion: reduce) { .nt-l, .nt-bola { animation: none; } }

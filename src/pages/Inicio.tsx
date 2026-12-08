@@ -1,13 +1,15 @@
-import { HeartPulse } from 'lucide-react';
+import { HeartPulse, Snowflake } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { HOSPITAL_NOME, SISTEMA_NOME } from '@/lib/constants';
 import { primeiroNome } from '@/lib/text';
+import { useNatal } from '@/natal/Natal';
 
 /** Página inicial (logo do hospital ao centro), igual à do Centro Cirúrgico. */
 export default function Inicio() {
   const { perfil } = useAuth();
   const { config } = useData();
+  const natal = useNatal();
   const h = new Date().getHours();
   const saudacao = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   return (
@@ -16,6 +18,7 @@ export default function Inicio() {
         ? <img src={config.logoHospital} alt="Logo do hospital" className="max-h-56 max-w-[min(26rem,80vw)] object-contain" />
         : <span className="flex h-28 w-28 items-center justify-center rounded-3xl bg-primary-soft text-primary"><HeartPulse className="h-14 w-14" aria-hidden /></span>}
       <div>
+        {natal && <span className="nt-selo mb-3"><Snowflake className="h-3 w-3" /> Feliz Natal e Boas Festas</span>}
         <h1 className="text-2xl font-bold tracking-tight">{HOSPITAL_NOME}</h1>
         <p className="mt-1 text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">{SISTEMA_NOME}</p>
       </div>

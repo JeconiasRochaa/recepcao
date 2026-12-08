@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, ArrowRight, Eye, EyeOff, HeartHandshake, Lock, Mail, Moon, ShieldCheck, Sun, Users } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, HeartHandshake, Lock, Mail, Moon, ShieldCheck, Snowflake, Sun, Users } from 'lucide-react';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
@@ -9,10 +9,18 @@ import { emailDeLogin } from '@/services/usuarios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/form';
 import { HOSPITAL_NOME } from '@/lib/constants';
+import { Bolas, CenaNatal, Luzes, useNatal } from '@/natal/Natal';
 // Foto embutida no código (base64 no build): não depende de internet nem do banco para aparecer.
 import FOTO from '@/assets/login-recepcao.jpg?inline';
 
+/** As renas correm logo acima do texto de boas-vindas. */
+const chaoLogin = (host: HTMLElement) => {
+  const el = host.querySelector('[data-natal-chao]');
+  return el ? el.getBoundingClientRect().top - host.getBoundingClientRect().top - 8 : host.clientHeight * .7;
+};
+
 export default function Login() {
+  const natal = useNatal();
   const { login, erroAcesso, limparErro } = useAuth();
   const { tema, alternar } = useTema();
   const [usuario, setUsuario] = useState('');
@@ -42,8 +50,9 @@ export default function Login() {
       <section className="relative hidden overflow-hidden bg-sidebar lg:block">
         <img src={FOTO} alt="Recepcionista atendendo uma paciente no balcão da recepção do hospital" className="absolute inset-0 h-full w-full object-cover object-[72%_50%]" decoding="async" />
         <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#07243a]/95 via-[#07243a]/45 to-transparent" />
+        {natal && <><CenaNatal densidade={110} chao={chaoLogin} /><Luzes /><Bolas className="left-[56%]" /></>}
         <div className="absolute inset-x-0 bottom-0 p-10 text-white xl:p-14">
-          <h2 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight xl:text-5xl">Recepção organizada,<br />cuidado mais próximo.</h2>
+          <h2 data-natal-chao className="max-w-2xl text-4xl font-bold leading-tight tracking-tight xl:text-5xl">Recepção organizada,<br />cuidado mais próximo.</h2>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-white/80">Entradas, trocas de acompanhante e visitas em um só lugar, com rastreabilidade e proteção de dados.</p>
           <div className="mt-5 flex flex-wrap gap-2.5">
             {([[Users, 'Atendimento integrado'], [HeartHandshake, 'Cuidado com as pessoas'], [ShieldCheck, 'Conforme LGPD']] as const).map(([Icon, t]) => (
@@ -63,7 +72,10 @@ export default function Login() {
         </div>
 
         <div className="mx-auto flex w-full max-w-md flex-1 animate-slide-up flex-col justify-center py-10">
-          <p className="mb-4 inline-flex w-fit items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-primary"><Lock className="h-3 w-3" /> Acesso restrito</p>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-primary"><Lock className="h-3 w-3" /> Acesso restrito</p>
+            {natal && <span className="nt-selo"><Snowflake className="h-3 w-3" /> Boas festas</span>}
+          </div>
           <h1 className="text-3xl font-extrabold tracking-tight">Entrar no sistema</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Use suas credenciais institucionais para acessar a recepção.</p>
 
