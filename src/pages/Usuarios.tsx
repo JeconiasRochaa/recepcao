@@ -15,7 +15,7 @@ import { Avatar } from '@/components/ui/page';
 import { useAuth } from '@/context/AuthContext';
 import { useForm } from '@/hooks/useForm';
 import { db } from '@/lib/firebase';
-import { CARGOS, SENHA_PADRAO } from '@/lib/constants';
+import { CARGOS } from '@/lib/constants';
 import { useConfirm } from '@/components/ui/confirm';
 import { usuarioSchema, erros as extrairErros } from '@/lib/schemas';
 import { corAvatar, mascaraTelefoneInput } from '@/lib/text';
@@ -103,7 +103,7 @@ export default function Usuarios() {
                 <Td><div className="flex items-center gap-3"><Avatar nome={u.nome} cor={corAvatar(u.nome)} tamanho={32} /><span className="font-semibold">{u.nome}{u.uid === perfil?.uid && <span className="font-normal text-muted-foreground"> (você)</span>}{!CARGOS.includes(u.cargo) && <span className="ml-2 text-[11px] font-medium text-warning">cadastro incompleto — edite e escolha o cargo</span>}</span></div></Td>
                 <Td className="font-mono text-[13px]">{u.login ?? (u.email || '—')}</Td>
                 <Td className="text-[13px] text-muted-foreground">{[u.contatoEmail, u.telefone].filter(Boolean).join(' · ') || '—'}</Td>
-                <Td><Badge tone={u.cargo === 'Administrador' ? 'primary' : u.cargo === 'Nutrição' ? 'success' : 'neutral'}>{u.cargo ?? '—'}</Badge></Td>
+                <Td><Badge tone={u.cargo === 'Administrador' ? 'primary' : u.cargo === 'Nutrição' ? 'success' : u.cargo === 'NIR' || u.cargo === 'Secretaria Hospitalar' ? 'info' : 'neutral'}>{u.cargo ?? '—'}</Badge></Td>
                 <Td><Badge tone={u.ativo ? 'success' : 'danger'} dot>{u.ativo ? 'Ativo' : 'Inativo'}</Badge></Td>
                 <Td><Badge tone={u.primeiroAcesso ? 'warning' : 'info'}>{u.primeiroAcesso ? 'Pendente' : 'OK'}</Badge></Td>
                 <Td><div className="flex justify-end gap-0.5">
@@ -123,7 +123,7 @@ export default function Usuarios() {
       </Card>
 
       <Dialog open={novo} onOpenChange={setNovo}>
-        <DialogContent tamanho="md" titulo="Novo usuário" descricao={`A senha inicial é a padrão (${SENHA_PADRAO}); a pessoa será obrigada a trocá-la no primeiro acesso.`} icone={<Plus className="h-5 w-5" />}>
+        <DialogContent tamanho="md" titulo="Novo usuário" descricao="O sistema gera uma senha inicial aleatória, exibida uma única vez. A pessoa será obrigada a trocá-la no primeiro acesso." icone={<Plus className="h-5 w-5" />}>
           <form onSubmit={criar} className="flex min-h-0 flex-1 flex-col" noValidate>
             <DialogBody className="grid gap-4 sm:grid-cols-2">
               <Field label="Nome completo" required error={f.erros.nome} className="sm:col-span-2">{(id) => <Input id={id} value={f.valores.nome} onChange={(e) => f.set('nome', e.target.value)} autoComplete="off" />}</Field>
@@ -189,7 +189,7 @@ export default function Usuarios() {
               <ol className="list-decimal space-y-1.5 pl-5 text-muted-foreground">
                 <li>No <strong>Firebase Console → Authentication → Usuários</strong>, exclua a conta <span className="font-mono">{semEmail.email}</span>.</li>
                 <li>Aqui em <strong>Usuários → Novo usuário</strong>, crie de novo com o <strong>mesmo login</strong> ({semEmail.login ?? semEmail.email}).</li>
-                <li>O sistema aplica a senha inicial padrão e remove o cadastro antigo automaticamente; a pessoa troca no primeiro acesso. O histórico de auditoria é mantido.</li>
+                <li>O sistema gera uma nova senha inicial aleatória e remove o cadastro antigo automaticamente; a pessoa troca no primeiro acesso. O histórico de auditoria é mantido.</li>
               </ol>
             </DialogBody>
             <DialogFooter><Button onClick={() => setSemEmail(null)}>Entendi</Button></DialogFooter>

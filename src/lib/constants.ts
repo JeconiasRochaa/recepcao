@@ -2,16 +2,10 @@ import type { Cargo } from '@/types';
 
 export const HOSPITAL_NOME = 'Hospital Regional de Palmeira dos Índios';
 export const SISTEMA_NOME = 'Controle de Recepção';
-export const VERSAO = 'v3.3';
+export const SETOR_SISTEMA = 'Recepção';
+export const VERSAO = 'v6.0';
 
-/**
- * Senha inicial de todo usuário novo (ele é OBRIGADO a trocá-la no primeiro acesso).
- * O Firebase exige no mínimo 6 caracteres, então "12345" não é aceita. Pode ser trocada pela variável VITE_SENHA_PADRAO.
- */
-const senhaEnv = (import.meta.env.VITE_SENHA_PADRAO as string | undefined)?.trim();
-export const SENHA_PADRAO = senhaEnv && senhaEnv.length >= 6 ? senhaEnv : 'hrpi12345';
-
-export const CARGOS: Cargo[] = ['Administrador', 'Supervisor', 'Recepcionista', 'Serviço Social', 'Nutrição'];
+export const CARGOS: Cargo[] = ['Administrador', 'Supervisor', 'Recepcionista', 'Serviço Social', 'Nutrição', 'NIR', 'Secretaria Hospitalar'];
 
 export const PARENTESCOS = [
   'Filho(a)', 'Pai/Mãe', 'Cônjuge', 'Irmão/Irmã', 'Neto(a)', 'Sobrinho(a)', 'Amigo(a)', 'Cuidador(a)', 'Outro',
@@ -31,6 +25,8 @@ export const MOTIVOS_SAIDA = ['Alta do paciente', 'Desistência', 'Outro'] as co
 export const CONFIG = {
   /** Encerra a sessão após este tempo sem interação. */
   SESSION_TIMEOUT_MS: 30 * 60 * 1000,
+  /** Duração máxima de uma sessão, mesmo com uso contínuo (obriga um novo login). */
+  SESSION_MAX_MS: (Number(import.meta.env.VITE_SESSION_HOURS) > 0 ? Number(import.meta.env.VITE_SESSION_HOURS) : 12) * 3_600_000,
   /** Aviso (contagem regressiva) antes de encerrar. */
   SESSION_WARNING_MS: 60 * 1000,
   /** Dias sem confirmação de presença até o acompanhante ser sinalizado. */

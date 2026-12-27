@@ -4,7 +4,7 @@ import { dataHoje, horaAgora, parseDataHora } from '@/lib/datetime';
 import { gerarId } from '@/lib/utils';
 import { iniciais, limpar } from '@/lib/text';
 import { CONFIG } from '@/lib/constants';
-import type { Registro } from '@/types';
+import type { Registro, Transferencia } from '@/types';
 import { getPerfilAtual, nomeAtual } from './sessao';
 import { montarLog } from './logs';
 
@@ -19,6 +19,7 @@ export interface DadosPessoa {
 
 export interface DadosEntrada extends DadosPessoa {
   nomePaciente: string;
+  prontuario?: string;
   setor: string;
   leito?: string;
   observacao?: string;
@@ -34,6 +35,7 @@ function base(tipo: Registro['tipo'], d: DadosEntrada): Registro {
     telefone: limpar(d.telefone, 30),
     parentesco: limpar(d.parentesco, 40),
     nomePaciente: limpar(d.nomePaciente, 120),
+    prontuario: limpar(d.prontuario, 30),
     setor: limpar(d.setor, 60),
     leito: limpar(d.leito, 20),
     dataEntrada: dataHoje(agora),
@@ -80,7 +82,7 @@ export async function registrarTroca(antigo: Registro, novo: DadosPessoa): Promi
   const r: Registro = {
     ...base('acompanhante', {
       nome: nomeNovo, documento: novo.documento, telefone: novo.telefone, parentesco: novo.parentesco,
-      nomePaciente: antigo.nomePaciente, setor: antigo.setor, leito: antigo.leito,
+      nomePaciente: antigo.nomePaciente, prontuario: antigo.prontuario, setor: antigo.setor, leito: antigo.leito,
       observacao: `Substituiu: ${antigo.nomeAcompanhante}`,
     }),
     ultimaConfirmacao: dataHoje(agora),
@@ -125,6 +127,27 @@ export async function registrarSaidaLote(regs: Registro[], motivo: string): Prom
   await update(ref(db), up);
 }
 
+/**
+ * Muda o paciente de setor/leito: vale para todos que estão com ele agora (acompanhante e visitas) e
+ * acrescenta a mudança ao histórico. Grava somente setor, leito e a transferência (é o que o NIR pode alterar).
+ */
+export async function transferirPaciente(regs: Registro[], destino: { setor: string; leito: string; motivo?: string }): Promise<void> {
+  const setor = limpar(destino.setor, 60);
+  const leito = limpar(destino.leito, 20);
+  const motivo = limpar(destino.motivo, 200);
+  const id = gerarId('trf');
+  const ts = Date.now();
+  const up: Record<string, unknown> = {};
+  for (const r of regs) {
+    const t: Transferencia = { id, ts, deSetor: r.setor, deLeito: r.leito ?? '', paraSetor: setor, paraLeito: leito, por: nomeAtual(), motivo };
+    up[`acompanhantes/${r.id}/setor`] = setor;
+    up[`acompanhantes/${r.id}/leito`] = leito;
+    up[`acompanhantes/${r.id}/transferencias/${id}`] = t;
+  }
+  Object.assign(up, montarLog('transferencia', `Transferência do paciente ${iniciais(regs[0].nomePaciente)}: ${regs[0].setor} → ${setor}.`, regs[0].id));
+  await update(ref(db), up);
+}
+
 export async function confirmarPresencas(ids: string[]): Promise<void> {
   const up: Record<string, unknown> = {};
   for (const id of ids) up[`acompanhantes/${id}/ultimaConfirmacao`] = dataHoje();
@@ -132,7 +155,7 @@ export async function confirmarPresencas(ids: string[]): Promise<void> {
   await update(ref(db), up);
 }
 
-export type CamposEdicao = Pick<Registro, 'nomeAcompanhante' | 'documento' | 'telefone' | 'parentesco' | 'nomePaciente' | 'setor' | 'leito' | 'observacao'>;
+export type CamposEdicao = Pick<Registro, 'nomeAcompanhante' | 'documento' | 'telefone' | 'parentesco' | 'nomePaciente' | 'prontuario' | 'setor' | 'leito' | 'observacao'>;
 
 export async function editarRegistro(id: string, c: CamposEdicao): Promise<void> {
   await update(ref(db), {
@@ -141,6 +164,7 @@ export async function editarRegistro(id: string, c: CamposEdicao): Promise<void>
     [`acompanhantes/${id}/telefone`]: limpar(c.telefone, 30),
     [`acompanhantes/${id}/parentesco`]: limpar(c.parentesco, 40),
     [`acompanhantes/${id}/nomePaciente`]: limpar(c.nomePaciente, 120),
+    [`acompanhantes/${id}/prontuario`]: limpar(c.prontuario, 30),
     [`acompanhantes/${id}/setor`]: limpar(c.setor, 60),
     [`acompanhantes/${id}/leito`]: limpar(c.leito, 20),
     [`acompanhantes/${id}/observacao`]: limpar(c.observacao, 500),
@@ -159,7 +183,7 @@ export async function anonimizarRegistros(ids: string[], incluirPaciente: boolea
     up[`acompanhantes/${id}/nomeAcompanhante`] = 'Titular anonimizado';
     up[`acompanhantes/${id}/documento`] = '';
     up[`acompanhantes/${id}/telefone`] = '';
-    if (incluirPaciente) up[`acompanhantes/${id}/nomePaciente`] = 'Paciente anonimizado';
+    if (incluirPaciente) { up[`acompanhantes/${id}/nomePaciente`] = 'Paciente anonimizado'; up[`acompanhantes/${id}/prontuario`] = ''; }
     up[`acompanhantes/${id}/observacao`] = '';
   }
   Object.assign(up, montarLog('privacidade', `Anonimização (LGPD) de ${ids.length} registro(s)${incluirPaciente ? ', incluindo paciente' : ''}.`));

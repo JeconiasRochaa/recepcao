@@ -1,13 +1,14 @@
 import type { Registro } from '@/types';
 import { entradaTs } from './datetime';
 import { normalizar } from './text';
+import { criarChaveador } from './paciente';
 
 /**
  * Memória do sistema para agilizar o preenchimento: tudo é calculado em memória a partir dos registros já carregados
  * (nada de dado pessoal é guardado no navegador — LGPD).
  */
 
-export interface SugPaciente { nome: string; setor: string; leito: string; presente: boolean; acompanhante?: string; ultima: number; usos: number }
+export interface SugPaciente { chave: string; prontuario: string; nome: string; setor: string; leito: string; presente: boolean; acompanhante?: string; ultima: number; usos: number }
 export interface SugPessoa { nome: string; documento: string; telefone: string; parentesco: string; ultima: number; usos: number; presente: boolean }
 
 const tokens = (t: string) => normalizar(t).split(/\s+/).filter(Boolean);
@@ -33,17 +34,19 @@ function ordenar<T extends { ultima: number; usos: number }>(arr: (T & { _p: num
 
 export function indicePacientes(todos: Registro[]): SugPaciente[] {
   const m = new Map<string, SugPaciente>();
+  const chave = criarChaveador(todos);
   for (const r of todos) {
-    const k = normalizar(r.nomePaciente);
+    const k = chave(r);
     if (!k) continue;
     const ts = entradaTs(r);
     const cur = m.get(k);
     const presenteAcomp = r.status === 'presente' && r.tipo === 'acompanhante';
     if (!cur) {
-      m.set(k, { nome: r.nomePaciente, setor: r.setor, leito: r.leito ?? '', presente: presenteAcomp, acompanhante: presenteAcomp ? r.nomeAcompanhante : undefined, ultima: ts, usos: 1 });
+      m.set(k, { chave: k, prontuario: r.prontuario ?? '', nome: r.nomePaciente, setor: r.setor, leito: r.leito ?? '', presente: presenteAcomp, acompanhante: presenteAcomp ? r.nomeAcompanhante : undefined, ultima: ts, usos: 1 });
       continue;
     }
     cur.usos++;
+    cur.prontuario ||= r.prontuario ?? '';
     if (presenteAcomp) { cur.presente = true; cur.acompanhante = r.nomeAcompanhante; }
     if (ts > cur.ultima) { cur.ultima = ts; cur.nome = r.nomePaciente; cur.setor = r.setor; cur.leito = r.leito ?? ''; }
   }
@@ -53,7 +56,8 @@ export function indicePacientes(todos: Registro[]): SugPaciente[] {
 export function buscarPacientes(indice: SugPaciente[], termo: string, limite = 6): SugPaciente[] {
   const t = normalizar(termo);
   if (t.length < 2) return [];
-  const achados = indice.map((p) => ({ ...p, _p: pontuar(p.nome, termo) })).filter((p) => p._p > 0 && normalizar(p.nome) !== t);
+  // Nome igual só some da lista quando não há prontuário para distinguir
+  const achados = indice.map((p) => ({ ...p, _p: pontuar(p.nome, termo) })).filter((p) => p._p > 0 && (normalizar(p.nome) !== t || !!p.prontuario));
   return ordenar(achados).slice(0, limite);
 }
 

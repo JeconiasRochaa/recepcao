@@ -1,4 +1,4 @@
-export type Cargo = 'Administrador' | 'Supervisor' | 'Recepcionista' | 'Serviço Social' | 'Nutrição';
+export type Cargo = 'Administrador' | 'Supervisor' | 'Recepcionista' | 'Serviço Social' | 'Nutrição' | 'NIR' | 'Secretaria Hospitalar';
 export type TipoRegistro = 'acompanhante' | 'visita';
 export type StatusRegistro = 'presente' | 'saiu' | 'trocado';
 
@@ -7,6 +7,18 @@ export interface TrocaEvento {
   acompanhanteAntigo: string;
   acompanhanteNovo: string;
   recepcionista: string;
+}
+
+/** Mudança de setor/leito. Só se acrescenta: o histórico nunca é sobrescrito. */
+export interface Transferencia {
+  id: string;
+  ts: number;
+  deSetor: string;
+  deLeito?: string;
+  paraSetor: string;
+  paraLeito?: string;
+  por: string;
+  motivo?: string;
 }
 
 /** Registro de acompanhante/visitante. Mantém o mesmo esquema do sistema anterior (datas DD-MM-AAAA). */
@@ -18,8 +30,11 @@ export interface Registro {
   telefone?: string;
   parentesco?: string;
   nomePaciente: string;
+  /** Número do prontuário do paciente (distingue nomes iguais). */
+  prontuario?: string;
   setor: string;
   leito?: string;
+  transferencias?: Transferencia[];
   dataEntrada: string; // DD-MM-AAAA
   horaEntrada: string; // HH:MM:SS
   dataSaida?: string | null;
@@ -56,6 +71,7 @@ export interface Perfil {
 export interface Bloqueio {
   id: string;
   paciente: string;
+  prontuario?: string;
   setor?: string;
   leito?: string;
   motivo: string;
@@ -65,7 +81,7 @@ export interface Bloqueio {
 }
 
 export type AcaoLog =
-  | 'login' | 'logout' | 'criar' | 'editar' | 'excluir' | 'saida' | 'troca'
+  | 'login' | 'logout' | 'criar' | 'editar' | 'excluir' | 'saida' | 'troca' | 'transferencia'
   | 'bloqueio' | 'usuario' | 'config' | 'exportar' | 'privacidade' | 'visualizacao';
 
 export interface LogAuditoria {
@@ -88,4 +104,7 @@ export interface Configuracoes {
   encarregadoNome?: string;
   encarregadoEmail?: string;
   ultimaLimpeza?: number;
+  /** Horário de visitas (HH:MM). Fora dele a tela de visita mostra um aviso; não bloqueia o registro. */
+  visitaInicio?: string;
+  visitaFim?: string;
 }

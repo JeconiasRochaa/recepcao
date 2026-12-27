@@ -12,7 +12,7 @@ export function agruparNutricao(presentes: Registro[], filtro = '', setor = ''):
   for (const r of presentes) {
     if (r.tipo !== 'acompanhante' || r.status !== 'presente') continue;
     if (setor && r.setor !== setor) continue;
-    if (t && ![r.nomeAcompanhante, r.nomePaciente, r.leito, r.parentesco].some((c) => normalizar(c).includes(t))) continue;
+    if (t && ![r.nomeAcompanhante, r.nomePaciente, r.prontuario, r.leito, r.parentesco].some((c) => normalizar(c).includes(t))) continue;
     const g = por.get(r.setor);
     if (g) g.push(r); else por.set(r.setor, [r]);
   }

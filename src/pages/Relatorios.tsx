@@ -14,8 +14,16 @@ import { registrarLog } from '@/services/logs';
 
 type Tipo = 'Diário' | 'Semanal' | 'Mensal' | 'Personalizado';
 
+/** Fora do componente da página: se fosse recriado a cada render, os campos de data perderiam o foco. */
+function Cartao({ icone, titulo, desc, children }: { icone: React.ReactNode; titulo: string; desc: string; children: React.ReactNode }) {
+  return (
+    <Card><CardBody className="flex h-full flex-col gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary">{icone}</span>
+      <div><h3 className="font-semibold">{titulo}</h3><p className="text-[13px] text-muted-foreground">{desc}</p></div><div className="mt-auto space-y-2 pt-1">{children}</div></CardBody></Card>
+  );
+}
+
 export default function Relatorios() {
-  const { todos, historicoPronto, config } = useHistoricoCompleto();
+  const { todos, historicoPronto } = useHistoricoCompleto();
   const { perfil } = useAuth();
   const [ini, setIni] = useState('');
   const [fim, setFim] = useState('');
@@ -35,10 +43,10 @@ export default function Relatorios() {
       if (!dados.length) { toast.error('Nenhum registro no período selecionado.'); return; }
       const { gerarRelatorioPdf } = await import('@/lib/pdf/relatorio');
       const f = (d: Date) => dataHoje(d).replaceAll('-', '/');
-      await gerarRelatorioPdf({ titulo, periodoTxt: `${f(a)} a ${f(b)}`, dados, presentes: todos.filter((r) => r.status === 'presente'), setor: s, usuario: perfil?.nome ?? '', logo: config.logoHospital });
+      await gerarRelatorioPdf({ titulo, periodoTxt: `${f(a)} a ${f(b)}`, dados, presentes: todos.filter((r) => r.status === 'presente'), setor: s, usuario: perfil?.nome ?? '' });
       void registrarLog('exportar', `Relatório ${titulo}${s ? ` do setor ${s}` : ''} gerado (${dados.length} registros).`);
       toast.success('PDF gerado com sucesso!');
-    } catch (e) { console.error(e); toast.error('Erro ao gerar o relatório.'); } finally { setGerando(null); }
+    } catch { toast.error('Erro ao gerar o relatório.'); } finally { setGerando(null); }
   }
   const personalizado = (s?: string) => {
     if (!ini || !fim) return toast.error('Selecione as datas inicial e final.');
@@ -46,11 +54,6 @@ export default function Relatorios() {
     void gerar(s ? 'setor' : 'pers', 'Personalizado', inicioDoDia(ini), fimDoDia(fim), s);
   };
   const hoje = inicioHoje();
-
-  const Cartao = ({ icone, titulo, desc, children }: { icone: React.ReactNode; titulo: string; desc: string; children: React.ReactNode }) => (
-    <Card><CardBody className="flex h-full flex-col gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary">{icone}</span>
-      <div><h3 className="font-semibold">{titulo}</h3><p className="text-[13px] text-muted-foreground">{desc}</p></div><div className="mt-auto space-y-2 pt-1">{children}</div></CardBody></Card>
-  );
 
   return (
     <>

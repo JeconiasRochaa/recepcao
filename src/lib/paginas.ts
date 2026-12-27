@@ -2,7 +2,11 @@ import { lazy } from 'react';
 
 /** Páginas carregadas sob demanda. Também são pré-carregadas em segundo plano após o login, para o clique ser instantâneo. */
 const imports = {
+  Mapa: () => import('@/pages/Mapa'),
+  Pendencias: () => import('@/pages/Pendencias'),
+  Plantao: () => import('@/pages/Plantao'),
   Historico: () => import('@/pages/Historico'),
+  Declaracoes: () => import('@/pages/Declaracoes'),
   Bloqueios: () => import('@/pages/Bloqueios'),
   Relatorios: () => import('@/pages/Relatorios'),
   Usuarios: () => import('@/pages/Usuarios'),
@@ -12,7 +16,11 @@ const imports = {
   Privacidade: () => import('@/pages/Privacidade'),
 } as const;
 
+export const Mapa = lazy(imports.Mapa);
+export const Pendencias = lazy(imports.Pendencias);
+export const Plantao = lazy(imports.Plantao);
 export const Historico = lazy(imports.Historico);
+export const Declaracoes = lazy(imports.Declaracoes);
 export const Bloqueios = lazy(imports.Bloqueios);
 export const Relatorios = lazy(imports.Relatorios);
 export const Usuarios = lazy(imports.Usuarios);

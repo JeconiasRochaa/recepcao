@@ -1,8 +1,9 @@
 import type { jsPDF } from 'jspdf';
+import LOGO from '@/assets/logo-tema-claro.png?inline';
 import { HOSPITAL_NOME, SISTEMA_NOME } from '@/lib/constants';
 
 export const COR = {
-  primaria: [24, 87, 181] as [number, number, number],
+  primaria: [26, 90, 229] as [number, number, number],
   primariaSuave: [232, 240, 252] as [number, number, number],
   visita: [109, 76, 190] as [number, number, number],
   visitaSuave: [241, 236, 252] as [number, number, number],
@@ -23,17 +24,17 @@ export async function novoPdf(orientacao: 'portrait' | 'landscape') {
 /** Remove caracteres fora do Latin-1 (as fontes padrão do PDF não os suportam). */
 export const t = (s: string | undefined | null) => (s ?? '').replace(/[–—]/g, '-').replace(/[•·]/g, '-').replace(/[^\u0000-ÿ]/g, '');
 
-export function cabecalho(doc: jsPDF, titulo: string, subtitulo: string, logo?: string | null): number {
+export function cabecalho(doc: jsPDF, titulo: string, subtitulo: string): number {
   const w = doc.internal.pageSize.getWidth();
   const mx = 14;
   let x = mx;
-  if (logo) {
-    try {
-      const fmt = /^data:image\/png/.test(logo) ? 'PNG' : 'JPEG';
-      doc.addImage(logo, fmt, mx, 10, 16, 16, undefined, 'FAST');
-      x = mx + 21;
-    } catch { /* logo inválida: segue sem */ }
-  }
+  try {
+    const { width, height } = doc.getImageProperties(LOGO);
+    const altura = 17;
+    const largura = (altura * width) / height;
+    doc.addImage(LOGO, 'PNG', mx, 9.5, largura, altura, 'logo', 'FAST');
+    x = mx + largura + 5;
+  } catch { /* sem a imagem o relatório sai só com texto */ }
   doc.setFont('helvetica', 'bold').setFontSize(13).setTextColor(...COR.primaria);
   doc.text(t(HOSPITAL_NOME.toUpperCase()), x, 16);
   doc.setFont('helvetica', 'normal').setFontSize(9.5).setTextColor(...COR.suave);

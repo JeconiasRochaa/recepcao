@@ -5,7 +5,6 @@ import { dataHoje } from '@/lib/datetime';
 
 export interface OpcoesPdfHistorico {
   usuario: string;
-  logo?: string | null;
   periodo?: string;
 }
 
@@ -21,10 +20,10 @@ export async function gerarPdfHistoricoPacientes(pacientes: HistoricoPaciente[],
     const h = pacientes[idx];
     if (idx > 0) doc.addPage();
     if (idx > 0 && idx % 8 === 0) await new Promise((r) => setTimeout(r, 0)); // respira para a tela não congelar em PDFs grandes
-    let y = cabecalho(doc, 'Histórico do paciente', op.periodo ? `Período: ${op.periodo}` : 'Histórico completo', op.logo);
+    let y = cabecalho(doc, 'Histórico do paciente', op.periodo ? `Período: ${op.periodo}` : 'Histórico completo');
 
     doc.setFont('helvetica', 'bold').setFontSize(15).setTextColor(...COR.texto);
-    doc.text(t(h.paciente), 14, y + 2);
+    doc.text(t(`${h.paciente}${h.prontuario ? `  -  Prontuário ${h.prontuario}` : ''}`), 14, y + 2);
     doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...COR.suave);
     const ultimo = h.registros[0];
     if (ultimo) doc.text(t(`${ultimo.setor}${ultimo.leito ? `  |  Leito ${ultimo.leito}` : ''}`), 14, y + 7.5);

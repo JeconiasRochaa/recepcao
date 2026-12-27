@@ -7,10 +7,11 @@ import type { Bloqueio } from '@/types';
 import { nomeAtual } from './sessao';
 import { montarLog } from './logs';
 
-export async function criarBloqueio(d: { paciente: string; setor?: string; leito?: string; motivo: string }) {
+export async function criarBloqueio(d: { paciente: string; prontuario?: string; setor?: string; leito?: string; motivo: string }) {
   const b: Bloqueio = {
     id: gerarId('blq'),
     paciente: limpar(d.paciente, 120),
+    prontuario: limpar(d.prontuario, 30),
     setor: limpar(d.setor, 60),
     leito: limpar(d.leito, 20),
     motivo: limpar(d.motivo, 400),

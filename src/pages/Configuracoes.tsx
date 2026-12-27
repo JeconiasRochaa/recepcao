@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
-import { Database, ImageIcon, Settings, Trash2, Upload, Zap } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import * as T from '@radix-ui/react-tabs';
+import { Clock, Database, Settings, ShieldCheck, Trash2, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page';
@@ -8,51 +9,56 @@ import { Field, Input } from '@/components/ui/form';
 import { useConfirm } from '@/components/ui/confirm';
 import { useData } from '@/context/DataContext';
 import { CONFIG } from '@/lib/constants';
-import { comprimirImagem } from '@/lib/imagem';
 import { salvarConfig } from '@/services/config';
 import { limparLogsAntigos } from '@/services/logs';
 import { limparRegistrosAntigos, otimizarRegistrosLegado } from '@/services/registros';
 
+const ABAS = [
+  { id: 'lgpd', rotulo: 'LGPD e encarregado', icone: ShieldCheck },
+  { id: 'retencao', rotulo: 'Retenção de dados', icone: Database },
+  { id: 'manutencao', rotulo: 'Manutenção', icone: Zap },
+];
+
 export default function Configuracoes() {
-  const { config } = useData();
+  const { config, configPronta } = useData();
   const confirmar = useConfirm();
-  const arquivo = useRef<HTMLInputElement>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [regDias, setRegDias] = useState(String(config.retencaoRegistrosDias ?? CONFIG.RETENCAO_REGISTROS_DIAS_PADRAO));
   const [logDias, setLogDias] = useState(String(config.retencaoLogsDias ?? CONFIG.RETENCAO_LOGS_DIAS_PADRAO));
+  const [vIni, setVIni] = useState(config.visitaInicio ?? '');
+  const [vFim, setVFim] = useState(config.visitaFim ?? '');
   const [ctrl, setCtrl] = useState(config.controlador ?? '');
   const [dpoN, setDpoN] = useState(config.encarregadoNome ?? '');
   const [dpoE, setDpoE] = useState(config.encarregadoEmail ?? '');
 
+  // Se a tela abrir antes de as configurações chegarem, preenche os campos quando chegarem (evita salvar vazio por cima)
+  useEffect(() => {
+    if (!configPronta) return;
+    setRegDias(String(config.retencaoRegistrosDias ?? CONFIG.RETENCAO_REGISTROS_DIAS_PADRAO));
+    setLogDias(String(config.retencaoLogsDias ?? CONFIG.RETENCAO_LOGS_DIAS_PADRAO));
+    setCtrl(config.controlador ?? '');
+    setDpoN(config.encarregadoNome ?? '');
+    setDpoE(config.encarregadoEmail ?? '');
+  }, [configPronta]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function tarefa(chave: string, fn: () => Promise<void>, erro = 'Não foi possível concluir a ação.') {
     setOcupado(chave);
-    try { await fn(); } catch (e) { console.error(e); toast.error(erro); } finally { setOcupado(null); }
+    try { await fn(); } catch { toast.error(erro); } finally { setOcupado(null); }
   }
-
-  const enviarLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0]; e.target.value = '';
-    if (!f) return;
-    void tarefa('logo', async () => {
-      try { await salvarConfig({ logoHospital: await comprimirImagem(f, 400) }, 'Logo do hospital atualizada.'); toast.success('Logo atualizada.'); }
-      catch (err) { toast.error((err as Error).message); }
-    });
-  };
 
   return (
     <>
-      <PageHeader titulo="Configurações" descricao="Identidade visual, retenção de dados e manutenção" icone={<Settings className="h-5 w-5" />} />
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card>
-          <CardHeader title="Logo do hospital" description="Aparece no menu, nos crachás e nos PDFs." icon={<ImageIcon className="h-[18px] w-[18px]" />} />
-          <CardBody className="flex items-center gap-5">
-            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-muted/50">{config.logoHospital ? <img src={config.logoHospital} alt="Logo atual" className="h-full w-full object-contain p-2" /> : <ImageIcon className="h-8 w-8 text-muted-foreground" />}</div>
-            <div className="space-y-2"><input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={enviarLogo} />
-              <div className="flex gap-2"><Button variant="outline" onClick={() => arquivo.current?.click()} loading={ocupado === 'logo'}><Upload className="h-4 w-4" /> Enviar imagem</Button>
-                {config.logoHospital && <Button variant="ghost" className="text-danger" onClick={async () => { if (await confirmar({ titulo: 'Remover a logo?', perigo: true, confirmar: 'Remover' })) void tarefa('rlogo', async () => { await salvarConfig({ logoHospital: null }, 'Logo removida.'); toast.success('Logo removida.'); }); }}><Trash2 className="h-4 w-4" /></Button>}</div>
-              <p className="text-xs text-muted-foreground">PNG, JPG ou WebP até 5 MB (será redimensionada).</p></div>
-          </CardBody>
-        </Card>
-
+      <PageHeader titulo="Configurações" descricao="LGPD, retenção de dados e manutenção" icone={<Settings className="h-5 w-5" />} />
+      <T.Root defaultValue="lgpd">
+        <T.List aria-label="Seções das configurações" className="mb-5 flex gap-1 overflow-x-auto rounded-lg border bg-card p-1.5 shadow-card">
+          {ABAS.map(({ id, rotulo, icone: Icone }) => (
+            <T.Trigger key={id} value={id} className="inline-flex shrink-0 items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Icone className="h-4 w-4" aria-hidden /> {rotulo}
+            </T.Trigger>
+          ))}
+        </T.List>
+        <div className="max-w-4xl">
+        <T.Content value="lgpd" className="outline-none">
         <Card>
           <CardHeader title="Controlador e encarregado (LGPD)" description="Exibidos na página de privacidade." icon={<Settings className="h-[18px] w-[18px]" />} />
           <CardBody className="space-y-4">
@@ -64,8 +70,9 @@ export default function Configuracoes() {
             <Button loading={ocupado === 'dpo'} onClick={() => tarefa('dpo', async () => { await salvarConfig({ controlador: ctrl.trim(), encarregadoNome: dpoN.trim(), encarregadoEmail: dpoE.trim() }, 'Dados do controlador/encarregado atualizados.'); toast.success('Salvo.'); })}>Salvar</Button>
           </CardBody>
         </Card>
-
-        <Card className="xl:col-span-2">
+        </T.Content>
+        <T.Content value="retencao" className="outline-none">
+        <Card>
           <CardHeader title="Retenção de dados" description="Princípio da necessidade (LGPD): dados são eliminados após o prazo." icon={<Database className="h-[18px] w-[18px]" />} />
           <CardBody className="space-y-5">
             <div className="grid gap-4 md:grid-cols-2">
@@ -89,12 +96,28 @@ export default function Configuracoes() {
             </div>
           </CardBody>
         </Card>
-
-        <Card className="xl:col-span-2">
+        </T.Content>
+        <T.Content value="manutencao" className="outline-none">
+        <Card>
+          <CardHeader title="Horário de visitas" description="Fora desse horário, a tela de visita mostra um aviso (não bloqueia o registro)." icon={<Clock className="h-[18px] w-[18px]" />} />
+          <CardBody className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Início">{(id) => <Input id={id} type="time" value={vIni} onChange={(e) => setVIni(e.target.value)} />}</Field>
+              <Field label="Fim">{(id) => <Input id={id} type="time" value={vFim} onChange={(e) => setVFim(e.target.value)} />}</Field>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="outline" disabled={!config.visitaInicio && !config.visitaFim} loading={ocupado === 'vis0'} onClick={() => tarefa('vis0', async () => { await salvarConfig({ visitaInicio: undefined, visitaFim: undefined }, 'Horário de visitas removido.'); setVIni(''); setVFim(''); toast.success('Horário removido.'); })}>Remover</Button>
+              <Button disabled={!vIni || !vFim || vIni >= vFim} loading={ocupado === 'vis'} onClick={() => tarefa('vis', async () => { await salvarConfig({ visitaInicio: vIni, visitaFim: vFim }, `Horário de visitas definido (${vIni} às ${vFim}).`); toast.success('Horário de visitas salvo.'); })}>Salvar horário</Button>
+            </div>
+          </CardBody>
+        </Card>
+        <Card>
           <CardHeader title="Otimizar dados antigos" description="Cria o índice de data nos registros anteriores à v3 (deixa consultas e retenção mais rápidas)." icon={<Zap className="h-[18px] w-[18px]" />} />
           <CardBody><Button variant="outline" loading={ocupado === 'otm'} onClick={() => tarefa('otm', async () => { const n = await otimizarRegistrosLegado(); toast.success(n ? `${n} registro(s) otimizado(s).` : 'Nada a otimizar — tudo em dia.'); })}><Zap className="h-4 w-4" /> Otimizar agora</Button></CardBody>
         </Card>
-      </div>
+        </T.Content>
+        </div>
+      </T.Root>
     </>
   );
 }

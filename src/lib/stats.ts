@@ -1,7 +1,9 @@
 import { CONFIG } from './constants';
-import { dataHoje, diasDesde, entradaTs, formatarData, parseDataHora, saidaTs } from './datetime';
-import { limparLegado, mesmoNome, normalizar } from './text';
-import type { Registro } from '@/types';
+import { dataHoje, diasDesde, entradaTs, formatarData, horaAgora, parseDataHora, saidaTs } from './datetime';
+import { transferenciasUnicas } from './plantao';
+import { limparLegado, normalizar } from './text';
+import { criarChaveador, type RefPaciente } from './paciente';
+import type { Registro, Transferencia } from '@/types';
 
 /** Normaliza um registro vindo do banco (dados antigos podem ter HTML escapado ou campos ausentes). */
 export function normalizarRegistro(raw: Record<string, unknown>, id?: string): Registro {
@@ -16,6 +18,10 @@ export function normalizarRegistro(raw: Record<string, unknown>, id?: string): R
     nomePaciente: s('nomePaciente'),
     setor: s('setor'),
     leito: s('leito'),
+    prontuario: s('prontuario'),
+    // No banco é um mapa por id (só se acrescenta); no app vira uma lista em ordem cronológica
+    transferencias: Object.values((raw.transferencias ?? {}) as Record<string, Transferencia>)
+      .filter((t) => t && typeof t === 'object').sort((a, b) => a.ts - b.ts),
     observacao: s('observacao'),
     recepcionistaEntrada: s('recepcionistaEntrada'),
     recepcionistaSaida: s('recepcionistaSaida') || null,
@@ -44,9 +50,10 @@ export function ehAlta(r: Registro): boolean {
 
 export function agruparDuplicados(presentes: Registro[]): Registro[][] {
   const g = new Map<string, Registro[]>();
+  const chave = criarChaveador(presentes);
   for (const r of presentes) {
     if (r.status !== 'presente' || r.tipo !== 'acompanhante') continue;
-    const k = normalizar(r.nomePaciente);
+    const k = chave(r);
     g.set(k, [...(g.get(k) ?? []), r]);
   }
   return [...g.values()].filter((x) => x.length > 1);
@@ -95,7 +102,7 @@ export function resumoHoje(todos: Registro[], presentes: Registro[], hoje = data
   return {
     presentesAcomp: pa.length,
     presentesVisit: presentes.filter((r) => r.status === 'presente' && r.tipo === 'visita').length,
-    pacientesAcompanhados: new Set(pa.map((r) => normalizar(r.nomePaciente))).size,
+    pacientesAcompanhados: new Set(pa.map(criarChaveador(presentes))).size,
     entradasAcomp: todos.filter((r) => r.dataEntrada === hoje && r.tipo === 'acompanhante').length,
     entradasVisit: todos.filter((r) => r.dataEntrada === hoje && r.tipo === 'visita').length,
     saidasAcomp: todos.filter((r) => r.dataSaida === hoje && r.status === 'saiu' && r.tipo === 'acompanhante').length,
@@ -203,8 +210,8 @@ export function gerarInsights(mes: Registro[], presentes: Registro[], todos: Reg
 export interface EventoHistorico {
   ts: number;
   dataHora: string;
-  tipo: 'Acompanhante' | 'Visita' | 'Troca';
-  evento: 'Entrada' | 'Saída' | 'Troca' | 'Troca de acompanhante';
+  tipo: 'Acompanhante' | 'Visita' | 'Troca' | 'Paciente';
+  evento: 'Entrada' | 'Saída' | 'Troca' | 'Troca de acompanhante' | 'Transferência';
   pessoa: string;
   detalhe: string;
   registroId: string;
@@ -212,6 +219,8 @@ export interface EventoHistorico {
 
 export interface HistoricoPaciente {
   paciente: string;
+  prontuario: string;
+  chave: string;
   registros: Registro[];
   eventos: EventoHistorico[];
   atual?: Registro;
@@ -221,11 +230,12 @@ export interface HistoricoPaciente {
   acompanhantesDistintos: number;
 }
 
-/** Agrupa os registros por paciente em UMA passada (evita o custo N × pacientes). */
+/** Agrupa os registros por paciente (prontuário, ou nome quando não há) sem o custo N × pacientes. */
 export function agruparPorPaciente(todos: Registro[]): Map<string, Registro[]> {
   const m = new Map<string, Registro[]>();
+  const chave = criarChaveador(todos);
   for (const r of todos) {
-    const k = normalizar(r.nomePaciente);
+    const k = chave(r);
     if (!k) continue;
     const g = m.get(k);
     if (g) g.push(r); else m.set(k, [r]);
@@ -233,8 +243,11 @@ export function agruparPorPaciente(todos: Registro[]): Map<string, Registro[]> {
   return m;
 }
 
-export function historicoDoPaciente(todos: Registro[], nomePaciente: string): HistoricoPaciente {
-  return montarHistorico(nomePaciente, todos.filter((r) => mesmoNome(r.nomePaciente, nomePaciente)));
+export function historicoDoPaciente(todos: Registro[], paciente: string | RefPaciente): HistoricoPaciente {
+  const alvo = typeof paciente === 'string' ? { nomePaciente: paciente } : paciente;
+  const chave = criarChaveador(todos);
+  const k = chave(alvo);
+  return montarHistorico(alvo.nomePaciente, todos.filter((r) => chave(r) === k));
 }
 
 /** Monta o histórico a partir dos registros JÁ filtrados do paciente. */
@@ -243,22 +256,40 @@ export function montarHistorico(nomePaciente: string, doPaciente: Registro[]): H
   const eventos: EventoHistorico[] = [];
   for (const r of registros) {
     const tipo = r.tipo === 'visita' ? 'Visita' : 'Acompanhante';
+    // A entrada mostra o local da época; o registro guarda o local atual
+    const primeira = r.transferencias?.[0];
+    const setor = primeira ? primeira.deSetor : r.setor;
+    const leito = primeira ? primeira.deLeito : r.leito;
     eventos.push({
       ts: entradaTs(r), dataHora: `${r.dataEntrada} ${r.horaEntrada}`, tipo, evento: 'Entrada', pessoa: r.nomeAcompanhante,
-      detalhe: `${r.setor}${r.leito ? ` • Leito ${r.leito}` : ''}${r.parentesco ? ` • ${r.parentesco}` : ''} • Recepção: ${r.recepcionistaEntrada || '—'}`, registroId: r.id,
+      detalhe: `${setor}${leito ? ` • Leito ${leito}` : ''}${r.parentesco ? ` • ${r.parentesco}` : ''} • Recepção: ${r.recepcionistaEntrada || '—'}`, registroId: r.id,
     });
     const s = saidaTs(r);
     if (r.dataSaida && s !== null) {
       eventos.push({
         ts: s, dataHora: `${r.dataSaida} ${r.horaSaida ?? ''}`.trim(), tipo, evento: r.status === 'trocado' ? 'Troca' : 'Saída', pessoa: r.nomeAcompanhante,
-        detalhe: r.observacao || '—', registroId: r.id,
+        detalhe: r.status === 'trocado' && r.trocas?.length
+          ? `Substituído(a) por ${r.trocas[r.trocas.length - 1].acompanhanteNovo} • Por: ${r.trocas[r.trocas.length - 1].recepcionista}`
+          : r.observacao || '—',
+        registroId: r.id,
       });
     }
   }
+  const local = (s: string, l?: string) => `${s}${l ? ` • Leito ${l}` : ''}`;
+  for (const t of transferenciasUnicas(registros)) {
+    const d = new Date(t.ts);
+    eventos.push({
+      ts: t.ts, dataHora: `${dataHoje(d)} ${horaAgora(d)}`, tipo: 'Paciente', evento: 'Transferência', pessoa: nomePaciente,
+      detalhe: `${local(t.deSetor, t.deLeito)} → ${local(t.paraSetor, t.paraLeito)} • Por: ${t.por}${t.motivo ? ` • ${t.motivo}` : ''}`, registroId: t.id,
+    });
+  }
   eventos.sort((a, b) => b.ts - a.ts);
   const acomp = registros.filter(ehAcompanhante);
+  const prontuario = registros.find((r) => r.prontuario)?.prontuario ?? '';
   return {
     paciente: nomePaciente,
+    prontuario,
+    chave: registros[0] ? criarChaveador(registros)(registros[0]) : '',
     registros,
     eventos,
     atual: registros.find((r) => r.status === 'presente' && r.tipo === 'acompanhante'),

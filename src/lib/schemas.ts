@@ -13,6 +13,7 @@ export const pessoaSchema = z.object({
 
 export const entradaSchema = pessoaSchema.extend({
   nomePaciente: texto(3, 120, 'Informe o nome do paciente.'),
+  prontuario: z.string().trim().max(30, 'Máximo de 30 caracteres.').optional().or(z.literal('')),
   setor: z.string().refine((s) => (SETORES as readonly string[]).includes(s), 'Selecione o setor.'),
   leito: z.string().trim().max(20).optional().or(z.literal('')),
   observacao: z.string().trim().max(500).optional().or(z.literal('')),
@@ -20,6 +21,7 @@ export const entradaSchema = pessoaSchema.extend({
 
 export const bloqueioSchema = z.object({
   paciente: texto(3, 120, 'Informe o nome do paciente.'),
+  prontuario: z.string().trim().max(30).optional(),
   setor: z.string().optional(),
   leito: z.string().trim().max(20).optional(),
   motivo: texto(5, 400, 'Descreva o motivo (mín. 5 caracteres).'),
@@ -30,7 +32,7 @@ export const usuarioSchema = z.object({
   login: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}$/, 'Use 3 a 30 letras minúsculas, números, ponto, hífen ou sublinhado (sem espaços e sem @).'),
   email: z.string().trim().max(120).refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'E-mail inválido.').optional(),
   telefone: z.string().trim().max(30).optional(),
-  cargo: z.enum(['Administrador', 'Supervisor', 'Recepcionista', 'Serviço Social', 'Nutrição']),
+  cargo: z.enum(['Administrador', 'Supervisor', 'Recepcionista', 'Serviço Social', 'Nutrição', 'NIR', 'Secretaria Hospitalar']),
 });
 
 export function erros<T>(r: z.ZodSafeParseResult<T>): Record<string, string> {

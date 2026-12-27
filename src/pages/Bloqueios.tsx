@@ -20,7 +20,7 @@ export default function Bloqueios() {
   const confirmar = useConfirm();
   const [aberto, setAberto] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const f = useForm({ paciente: '', setor: '', leito: '', motivo: '' });
+  const f = useForm({ paciente: '', prontuario: '', setor: '', leito: '', motivo: '' });
   const ativos = bloqueios.filter((b) => b.ativo).sort((a, b) => b.dataBloqueio.localeCompare(a.dataBloqueio));
 
   async function salvar(e: React.FormEvent) {
@@ -44,7 +44,7 @@ export default function Bloqueios() {
             <THead><tr><Th>Paciente</Th><Th>Setor / leito</Th><Th>Motivo</Th><Th>Solicitante</Th><Th>Data</Th><Th className="text-right">Ações</Th></tr></THead>
             <tbody>{ativos.map((b) => (
               <Tr key={b.id}>
-                <Td className="font-semibold">{b.paciente} <Badge tone="danger" className="ml-1">Bloqueado</Badge></Td>
+                <Td className="font-semibold">{b.paciente} <Badge tone="danger" className="ml-1">Bloqueado</Badge>{b.prontuario && <p className="tabular text-xs font-normal text-muted-foreground">Pront. {b.prontuario}</p>}</Td>
                 <Td>{b.setor || '—'}{b.leito ? ` · ${b.leito}` : ''}</Td>
                 <Td className="max-w-xs text-[13px]">{b.motivo}</Td><Td>{b.solicitante}</Td><Td className="tabular whitespace-nowrap text-[13px]">{b.dataBloqueio.replaceAll('-', '/')}</Td>
                 <Td className="text-right"><Button size="sm" variant="outline" onClick={() => remover(b.id, b.paciente)}><Unlock className="h-4 w-4" /> Remover</Button></Td>
@@ -57,6 +57,7 @@ export default function Bloqueios() {
           <form onSubmit={salvar} className="flex min-h-0 flex-1 flex-col" noValidate>
             <DialogBody className="grid gap-4 sm:grid-cols-2">
               <Field label="Paciente" required error={f.erros.paciente} className="sm:col-span-2">{(id) => <Input id={id} value={f.valores.paciente} onChange={(e) => f.set('paciente', e.target.value)} autoComplete="off" aria-invalid={!!f.erros.paciente} />}</Field>
+              <Field label="Prontuário" hint="Recomendado: evita bloquear um homônimo." className="sm:col-span-2">{(id) => <Input id={id} value={f.valores.prontuario} onChange={(e) => f.set('prontuario', e.target.value)} autoComplete="off" maxLength={30} />}</Field>
               <Field label="Setor">{(id) => <Select id={id} value={f.valores.setor} onChange={(e) => f.set('setor', e.target.value)}><option value="">Selecione…</option>{SETORES.map((s) => <option key={s}>{s}</option>)}</Select>}</Field>
               <Field label="Leito">{(id) => <Input id={id} value={f.valores.leito} onChange={(e) => f.set('leito', e.target.value)} autoComplete="off" />}</Field>
               <Field label="Motivo" required error={f.erros.motivo} className="sm:col-span-2">{(id) => <Textarea id={id} value={f.valores.motivo} onChange={(e) => f.set('motivo', e.target.value)} maxLength={400} aria-invalid={!!f.erros.motivo} />}</Field>

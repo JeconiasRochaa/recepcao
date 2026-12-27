@@ -3,11 +3,11 @@ import { dataHoje, exibirDataHora } from '@/lib/datetime';
 import { totalNutricao, type GrupoNutricao } from '@/lib/nutricao';
 
 /** Lista de acompanhantes para a nutrição: uma tabela por setor, com total, pronta para imprimir (A4 retrato). */
-export async function gerarPdfNutricao(grupos: GrupoNutricao[], op: { usuario: string; logo?: string | null }) {
+export async function gerarPdfNutricao(grupos: GrupoNutricao[], op: { usuario: string }) {
   const { doc, autoTable } = await novoPdf('portrait');
   const w = doc.internal.pageSize.getWidth();
   const agora = new Date().toLocaleString('pt-BR');
-  let y = cabecalho(doc, 'Lista para a Nutrição', `Acompanhantes presentes em ${agora}`, op.logo);
+  let y = cabecalho(doc, 'Lista para a Nutrição', `Acompanhantes presentes em ${agora}`);
 
   const total = totalNutricao(grupos);
   doc.setFillColor(...COR.primariaSuave).roundedRect(14, y - 2, w - 28, 14, 2, 2, 'F');

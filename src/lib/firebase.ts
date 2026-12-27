@@ -14,8 +14,7 @@ export const firebaseConfig: FirebaseOptions = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-export const MODO_DEMO = import.meta.env.MODE === 'demo';
-export const configuracaoCompleta = MODO_DEMO || Boolean(
+export const configuracaoCompleta = Boolean(
   firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.databaseURL && firebaseConfig.projectId && firebaseConfig.appId,
 );
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Soup, History, IdCard, Pencil, Search, Trash2, UserRoundSearch, Users, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, Soup, History, IdCard, LogOut, Pencil, Search, Trash2, Repeat, ArrowRightLeft, Users, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
@@ -13,6 +13,7 @@ import { EmptyState, Paginacao, Table, THead, Td, Th, Tr } from '@/components/ui
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { TipoBadge, Documento } from '@/components/shared/Badges';
 import { AlertasPresenca } from '@/components/shared/AlertasPresenca';
+import { FiltroSetor } from '@/components/shared/FiltroSetor';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { useDialogs } from '@/features/DialogsProvider';
@@ -54,14 +55,20 @@ export default function Ativos() {
   const [agora, setAgora] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setAgora(Date.now()), 15_000); return () => clearInterval(i); }, []);
 
-  const dupPacientes = useMemo(() => new Set(agruparDuplicados(presentes).map((g) => normalizar(g[0].nomePaciente))), [presentes]);
-  const setores = useMemo(() => [...new Set(presentes.map((r) => r.setor))].sort(), [presentes]);
+  const dupIds = useMemo(() => new Set(agruparDuplicados(presentes).flat().map((r) => r.id)), [presentes]);
   const lista = useMemo(() => {
     const t = normalizar(q);
-    return presentes.filter((r) => (!tipo || r.tipo === tipo) && (!setor || r.setor === setor) && (!t || [r.nomeAcompanhante, r.nomePaciente, r.leito, r.documento].some((c) => normalizar(c).includes(t))));
-  }, [presentes, q, tipo, setor]);
+    return presentes.filter((r) => (!tipo || r.tipo === tipo) && (!t || [r.nomeAcompanhante, r.nomePaciente, r.prontuario, r.leito, r.documento].some((c) => normalizar(c).includes(t))));
+  }, [presentes, q, tipo]);
+  const setores = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of lista) m.set(r.setor, (m.get(r.setor) ?? 0) + 1);
+    if (setor && !m.has(setor)) m.set(setor, 0);
+    return [...m].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')).map(([nome, qtd]) => ({ setor: nome, qtd }));
+  }, [lista, setor]);
+  const filtrada = setor ? lista.filter((r) => r.setor === setor) : lista;
   useEffect(() => setPag(0), [q, tipo, setor]);
-  const pagina = lista.slice(pag * POR_PAGINA, (pag + 1) * POR_PAGINA);
+  const pagina = filtrada.slice(pag * POR_PAGINA, (pag + 1) * POR_PAGINA);
   const pode = podeFazer(perfil?.cargo, 'excluirRegistro');
 
   async function excluir(r: Registro) {
@@ -73,37 +80,40 @@ export default function Ativos() {
       <PageHeader titulo="Acompanhantes ativos" descricao="Quem está no hospital agora" icone={<Users className="h-5 w-5" />}
         acoes={<Link to="/nutricao" className="inline-flex h-10 items-center gap-2 rounded-md border bg-card px-4 text-sm font-medium shadow-sm hover:bg-muted"><Soup className="h-4 w-4" /> Lista para nutrição</Link>} />
       <div className="mb-4"><AlertasPresenca /></div>
+      <div className="mb-3"><FiltroSetor setores={setores} total={lista.length} valor={setor} onChange={setSetor} /></div>
       <Card>
         <div className="flex flex-wrap gap-3 border-b p-4">
           <div className="relative min-w-[220px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar por nome, paciente, leito…" aria-label="Filtrar" /></div>
           <div className="w-40"><Select value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Tipo"><option value="">Todos os tipos</option><option value="acompanhante">Acompanhantes</option><option value="visita">Visitas</option></Select></div>
-          <div className="w-48"><Select value={setor} onChange={(e) => setSetor(e.target.value)} aria-label="Setor"><option value="">Todos os setores</option>{setores.map((s) => <option key={s}>{s}</option>)}</Select></div>
         </div>
-        {!presentesPronto ? <TableSkeleton colunas={7} /> : lista.length === 0 ? (
+        {!presentesPronto ? <TableSkeleton colunas={5} /> : filtrada.length === 0 ? (
           <EmptyState titulo="Nenhum acompanhante ou visitante ativo" descricao={q || tipo || setor ? 'Ajuste os filtros para ver mais resultados.' : 'Quando houver entradas, elas aparecerão aqui em tempo real.'} />
         ) : (
           <>
             <Table>
-              <THead><tr><Th>Tipo</Th><Th>Nome</Th><Th>Documento</Th><Th>Paciente</Th><Th>Setor / leito</Th><Th>Entrada</Th><Th>Situação</Th><Th className="text-right">Ações</Th></tr></THead>
+              <THead><tr><Th>Nome</Th><Th>Paciente</Th><Th>Setor / leito</Th><Th>Entrada / situação</Th><Th className="text-right">Ações</Th></tr></THead>
               <tbody>
                 {pagina.map((r) => {
-                  const dup = r.tipo === 'acompanhante' && dupPacientes.has(normalizar(r.nomePaciente));
+                  const dup = dupIds.has(r.id);
                   return (
                     <Tr key={r.id} className={dup ? 'bg-danger-soft/60' : ''}>
-                      <Td><TipoBadge tipo={r.tipo} /></Td>
-                      <Td><button className="text-left font-semibold hover:text-primary" onClick={() => dlg.historicoPessoa(r.id)}>{r.nomeAcompanhante}</button><p className="text-xs text-muted-foreground">{r.parentesco}</p></Td>
-                      <Td><Documento valor={r.documento} registroId={r.id} /></Td>
-                      <Td><button className="text-left font-medium text-primary hover:underline" onClick={() => dlg.historicoPaciente(r.nomePaciente)}>{r.nomePaciente}</button>{dup && <Badge tone="danger" className="ml-2">duplicado</Badge>}</Td>
-                      <Td className="whitespace-nowrap">{r.setor}{r.leito ? <span className="text-muted-foreground"> · {r.leito}</span> : null}</Td>
-                      <Td className="tabular whitespace-nowrap text-[13px]">{exibirDataHora(r.dataEntrada, r.horaEntrada)}</Td>
-                      <Td><Situacao r={r} agora={agora} /></Td>
+                      <Td className="min-w-[150px]"><button className="text-left font-semibold hover:text-primary" onClick={() => dlg.historicoPessoa(r.id)}>{r.nomeAcompanhante}</button><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground"><TipoBadge tipo={r.tipo} />{r.parentesco}<Documento valor={r.documento} registroId={r.id} /></div></Td>
+                      <Td><button className="text-left font-medium text-primary hover:underline" onClick={() => dlg.historicoPaciente(r)}>{r.nomePaciente}</button>{dup && <Badge tone="danger" className="ml-2">duplicado</Badge>}{r.prontuario && <p className="tabular text-xs text-muted-foreground">Pront. {r.prontuario}</p>}</Td>
+                      <Td>{r.setor}{r.leito ? <span className="text-muted-foreground"> · {r.leito}</span> : null}</Td>
+                      <Td><p className="tabular mb-1 whitespace-nowrap text-[13px]">{exibirDataHora(r.dataEntrada, r.horaEntrada)}</p><Situacao r={r} agora={agora} /></Td>
                       <Td>
-                        <div className="flex justify-end gap-0.5">
-                          <Tip texto="Histórico do paciente"><Button variant="ghost" size="icon" aria-label="Histórico do paciente" onClick={() => dlg.historicoPaciente(r.nomePaciente)}><History className="h-4 w-4" /></Button></Tip>
-                          <Tip texto="Histórico da pessoa"><Button variant="ghost" size="icon" aria-label="Histórico da pessoa" onClick={() => dlg.historicoPessoa(r.id)}><UserRoundSearch className="h-4 w-4" /></Button></Tip>
+                        <div className="flex flex-col items-end gap-1">
+                          <div className="flex gap-1">
+                          {r.tipo === 'acompanhante' && <Button size="sm" variant="outline" onClick={() => dlg.troca(r.id)}><Repeat className="h-3.5 w-3.5" /> Trocar</Button>}
+                          <Button size="sm" variant="soft" onClick={() => dlg.saida(r.id)}><LogOut className="h-3.5 w-3.5" /> Saída</Button>
+                          </div>
+                          <div className="flex gap-0.5">
+                          <Tip texto="Transferir setor/leito"><Button variant="ghost" size="icon" aria-label="Transferir setor ou leito" onClick={() => dlg.transferir(r.id)}><ArrowRightLeft className="h-4 w-4" /></Button></Tip>
+                          <Tip texto="Linha do tempo do paciente"><Button variant="ghost" size="icon" aria-label="Linha do tempo do paciente" onClick={() => dlg.historicoPaciente(r)}><History className="h-4 w-4" /></Button></Tip>
                           <Tip texto="Editar"><Button variant="ghost" size="icon" aria-label="Editar" onClick={() => dlg.editar(r.id)}><Pencil className="h-4 w-4" /></Button></Tip>
                           <Tip texto="Crachá"><Button variant="ghost" size="icon" aria-label="Crachá" onClick={() => dlg.cracha(r.id)}><IdCard className="h-4 w-4" /></Button></Tip>
                           {pode && <Tip texto="Excluir"><Button variant="ghost" size="icon" aria-label="Excluir" className="text-danger hover:bg-danger-soft" onClick={() => excluir(r)}><Trash2 className="h-4 w-4" /></Button></Tip>}
+                          </div>
                         </div>
                       </Td>
                     </Tr>

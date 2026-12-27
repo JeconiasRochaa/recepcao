@@ -13,7 +13,7 @@ import { normalizar } from '@/lib/text';
 import type { LogAuditoria } from '@/types';
 
 const tom: Record<string, 'success' | 'neutral' | 'primary' | 'warning' | 'danger' | 'info' | 'visit'> = {
-  login: 'success', logout: 'neutral', criar: 'primary', editar: 'info', excluir: 'danger', saida: 'warning', troca: 'warning', bloqueio: 'danger', usuario: 'visit', config: 'neutral', exportar: 'info', privacidade: 'visit', visualizacao: 'neutral',
+  login: 'success', logout: 'neutral', criar: 'primary', editar: 'info', excluir: 'danger', saida: 'warning', troca: 'warning', transferencia: 'info', bloqueio: 'danger', usuario: 'visit', config: 'neutral', exportar: 'info', privacidade: 'visit', visualizacao: 'neutral',
 };
 const POR_PAGINA = 30;
 

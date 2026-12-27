@@ -2,7 +2,7 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, sendPasswordResetEmail, signOut as signOutApp } from 'firebase/auth';
 import { get, ref, update, serverTimestamp } from 'firebase/database';
 import { auth, db, firebaseConfig, LOGIN_DOMAIN } from '@/lib/firebase';
-import { SENHA_PADRAO } from '@/lib/constants';
+import { gerarSenhaTemporaria } from '@/lib/senha';
 import { limpar } from '@/lib/text';
 import type { Cargo } from '@/types';
 import { montarLog } from './logs';
@@ -21,12 +21,12 @@ export interface DadosUsuario { nome: string; login: string; email?: string; tel
 /**
  * Cria a conta no Firebase Authentication usando uma instância secundária do app
  * (assim o administrador continua logado) e grava o perfil/cargo no banco.
- * O login vira `login@domínio-interno` (não precisa ser e-mail real). A senha inicial é a padrão (SENHA_PADRAO),
- * mostrada UMA vez, e o usuário é obrigado a trocá-la no 1º acesso.
+ * O login vira `login@domínio-interno` (não precisa ser e-mail real). A senha inicial é aleatória e individual,
+ * mostrada UMA vez ao administrador, e o usuário é obrigado a trocá-la no 1º acesso.
  * Se o acesso está sendo RECRIADO (conta apagada no Firebase Authentication), o perfil antigo órfão é removido.
  */
 export async function criarUsuario(d: DadosUsuario): Promise<{ uid: string; senhaTemporaria: string; login: string }> {
-  const senhaTemporaria = SENHA_PADRAO;
+  const senhaTemporaria = gerarSenhaTemporaria(12);
   const login = d.login.trim().toLowerCase();
   const emailAuth = emailDeLogin(login);
   const sec = initializeApp(firebaseConfig, `criacao-${Date.now()}`);

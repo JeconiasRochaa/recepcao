@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 
 /** Lista para a nutrição: acompanhantes presentes por setor e leito, atualizada em tempo real. */
 export default function Nutricao() {
-  const { presentes, presentesPronto, config } = useData();
+  const { presentes, presentesPronto } = useData();
   const { perfil } = useAuth();
   const [q, setQ] = useState('');
   const [setor, setSetor] = useState('');
@@ -33,15 +33,15 @@ export default function Nutricao() {
     await new Promise((r) => setTimeout(r, 30));
     try {
       const { gerarPdfNutricao } = await import('@/lib/pdf/nutricao');
-      await gerarPdfNutricao(grupos, { usuario: perfil?.nome ?? '', logo: config.logoHospital });
+      await gerarPdfNutricao(grupos, { usuario: perfil?.nome ?? '' });
       void registrarLog('exportar', `Lista para a nutrição exportada em PDF (${totalNutricao(grupos)} acompanhantes).`);
       toast.success('PDF gerado.');
-    } catch (e) { console.error(e); toast.error('Não foi possível gerar o PDF.'); } finally { setGerando(false); }
+    } catch { toast.error('Não foi possível gerar o PDF.'); } finally { setGerando(false); }
   }
   function csv() {
     if (!grupos.length) return toast.error('Nenhum acompanhante para listar.');
-    baixarCsv(`HRPI_Lista_Nutricao_${dataHoje()}.csv`, ['Setor', 'Leito', 'Paciente', 'Acompanhante', 'Parentesco', 'Desde'],
-      grupos.flatMap((g) => g.itens.map((r) => [g.setor, r.leito || '-', r.nomePaciente, r.nomeAcompanhante, r.parentesco || '-', exibirDataHora(r.dataEntrada, r.horaEntrada)])));
+    baixarCsv(`HRPI_Lista_Nutricao_${dataHoje()}.csv`, ['Setor', 'Leito', 'Paciente', 'Prontuário', 'Acompanhante', 'Parentesco', 'Desde'],
+      grupos.flatMap((g) => g.itens.map((r) => [g.setor, r.leito || '-', r.nomePaciente, r.prontuario || '-', r.nomeAcompanhante, r.parentesco || '-', exibirDataHora(r.dataEntrada, r.horaEntrada)])));
     void registrarLog('exportar', `Lista para a nutrição exportada em CSV (${totalNutricao(grupos)} acompanhantes).`);
     toast.success('Planilha exportada.');
   }
@@ -83,7 +83,7 @@ export default function Nutricao() {
                       <span className="flex h-11 min-w-11 items-center justify-center rounded-lg bg-primary-soft px-2 text-base font-extrabold text-primary" title="Leito">{r.leito || '—'}</span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[15px] font-semibold">{r.nomeAcompanhante}{r.parentesco && <span className="ml-2 text-xs font-medium text-muted-foreground">{r.parentesco}</span>}</p>
-                        <p className="truncate text-sm text-muted-foreground">Paciente: <span className="font-medium text-foreground/80">{r.nomePaciente}</span></p>
+                        <p className="truncate text-sm text-muted-foreground">Paciente: <span className="font-medium text-foreground/80">{r.nomePaciente}</span>{r.prontuario ? ` · pront. ${r.prontuario}` : ''}</p>
                       </div>
                       <span className="shrink-0 text-right text-xs text-muted-foreground">desde<br /><span className="tabular font-medium text-foreground/80">{exibirDataHora(r.dataEntrada, r.horaEntrada)}</span></span>
                     </li>

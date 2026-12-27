@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, Home, Ban, ClipboardList, FileBarChart, History, LayoutDashboard, LogIn, Repeat, LogOut, Settings, ShieldCheck,
+  Activity, BarChart3, BellRing, ClipboardCheck, FileText, Map as MapaIcone, Home, Ban, ClipboardList, FileBarChart, History, LayoutDashboard, LogIn, Repeat, LogOut, Settings, ShieldCheck,
   Soup, Stethoscope, Timer, UserCog, Users, UsersRound, type LucideIcon,
 } from 'lucide-react';
 import type { Cargo } from '@/types';
@@ -24,9 +24,13 @@ export const NAV_GRUPOS: NavGrupo[] = [
   {
     id: 'acompanhamento', rotulo: 'Acompanhamento', icone: UsersRound,
     itens: [
+      { to: '/mapa', rotulo: 'Mapa por setor', icone: MapaIcone, cap: 'mapa' },
       { to: '/ativos', rotulo: 'Acompanhantes ativos', icone: Users, cap: 'registrar' },
+      { to: '/pendencias', rotulo: 'Central de pendências', icone: BellRing, cap: 'registrar' },
+      { to: '/plantao', rotulo: 'Passagem de plantão', icone: ClipboardCheck, cap: 'registrar' },
       { to: '/nutricao', rotulo: 'Lista para nutrição', icone: Soup, cap: 'nutricao' },
-      { to: '/historico', rotulo: 'Histórico', icone: History, cap: 'registrar' },
+      { to: '/historico', rotulo: 'Histórico', icone: History, cap: 'historico' },
+      { to: '/declaracoes', rotulo: 'Declarações', icone: FileText, cap: 'declaracao' },
     ],
   },
   {
@@ -61,3 +65,11 @@ export function tituloDaRota(path: string): string {
   for (const g of NAV_GRUPOS) for (const i of g.itens) if (i.to === path) return i.rotulo;
   return '';
 }
+
+/** Atalhos de teclado (Alt + número) para os atendimentos mais usados. */
+export const ATALHOS = [
+  { tecla: '1', to: '/entrada' },
+  { tecla: '2', to: '/visita' },
+  { tecla: '3', to: '/troca' },
+  { tecla: '4', to: '/saida' },
+];

@@ -39,11 +39,14 @@ function Abas({ valor, onChange }: { valor: string; onChange: (v: string) => voi
 }
 
 export default function Historico() {
-  const [aba, setAba] = useState('registros');
+  const { perfil } = useAuth();
+  // A Secretaria Hospitalar consulta apenas o histórico por paciente (sem a lista bruta de registros)
+  const soPacientes = !podeFazer(perfil?.cargo, 'registrar');
+  const [aba, setAba] = useState(soPacientes ? 'pacientes' : 'registros');
   const { historicoPronto } = useHistoricoCompleto();
   return (
     <>
-      <PageHeader titulo="Histórico" descricao="Todos os registros de acompanhantes e visitas" icone={<History className="h-5 w-5" />} acoes={<Abas valor={aba} onChange={setAba} />} />
+      <PageHeader titulo="Histórico" descricao={soPacientes ? 'Consulta do histórico de cada paciente' : 'Todos os registros de acompanhantes e visitas'} icone={<History className="h-5 w-5" />} acoes={soPacientes ? undefined : <Abas valor={aba} onChange={setAba} />} />
       {aba === 'registros' ? <TabRegistros pronto={historicoPronto} /> : <TabPacientes pronto={historicoPronto} />}
     </>
   );
@@ -68,7 +71,7 @@ function TabRegistros({ pronto }: { pronto: boolean }) {
   const lista = useMemo(() => {
     const t = normalizar(q);
     return per.aplicar(todos).filter((r) => (!status || r.status === status) && (!tipo || r.tipo === tipo) &&
-      (!t || [r.nomeAcompanhante, r.documento, r.nomePaciente, r.setor, r.leito, r.parentesco, r.observacao].some((c) => normalizar(c).includes(t))));
+      (!t || [r.nomeAcompanhante, r.documento, r.nomePaciente, r.prontuario, r.setor, r.leito, r.parentesco, r.observacao].some((c) => normalizar(c).includes(t))));
   }, [todos, per.ini, per.fim, status, tipo, q]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setPag(0), [per.ini, per.fim, status, tipo, q]);
   const pode = podeFazer(perfil?.cargo, 'excluirRegistro');
@@ -76,8 +79,8 @@ function TabRegistros({ pronto }: { pronto: boolean }) {
 
   function exportar() {
     baixarCsv(`HRPI_Registros_${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Tipo', 'Nome', 'Documento (mascarado)', 'Parentesco', 'Paciente', 'Setor', 'Leito', 'Data entrada', 'Hora entrada', 'Data saída', 'Hora saída', 'Status', 'Observação'],
-      lista.map((r) => [r.tipo, r.nomeAcompanhante, mascararDocumento(r.documento), r.parentesco, r.nomePaciente, r.setor, r.leito, r.dataEntrada, r.horaEntrada, r.dataSaida, r.horaSaida, r.status, r.observacao]));
+      ['Tipo', 'Nome', 'Documento (mascarado)', 'Parentesco', 'Paciente', 'Prontuário', 'Setor', 'Leito', 'Data entrada', 'Hora entrada', 'Data saída', 'Hora saída', 'Status', 'Observação'],
+      lista.map((r) => [r.tipo, r.nomeAcompanhante, mascararDocumento(r.documento), r.parentesco, r.nomePaciente, r.prontuario, r.setor, r.leito, r.dataEntrada, r.horaEntrada, r.dataSaida, r.horaSaida, r.status, r.observacao]));
     void registrarLog('exportar', `Exportação CSV do histórico (${lista.length} registros).`);
     toast.success(`${lista.length} registro(s) exportado(s).`);
   }
@@ -107,13 +110,13 @@ function TabRegistros({ pronto }: { pronto: boolean }) {
                   <Td><TipoBadge tipo={r.tipo} /></Td>
                   <Td className="min-w-[150px]"><button className="text-left font-semibold hover:text-primary" onClick={() => dlg.historicoPessoa(r.id)}>{r.nomeAcompanhante}</button><p className="text-xs text-muted-foreground">{r.parentesco}</p></Td>
                   <Td><Documento valor={r.documento} registroId={r.id} /></Td>
-                  <Td className="min-w-[140px]"><button className="text-left font-medium text-primary hover:underline" onClick={() => dlg.historicoPaciente(r.nomePaciente)}>{r.nomePaciente}</button></Td>
+                  <Td className="min-w-[140px]"><button className="text-left font-medium text-primary hover:underline" onClick={() => dlg.historicoPaciente(r)}>{r.nomePaciente}</button>{r.prontuario && <p className="text-xs text-muted-foreground">Pront. {r.prontuario}</p>}</Td>
                   <Td className="whitespace-nowrap">{r.setor}{r.leito ? <span className="text-muted-foreground"> · {r.leito}</span> : null}</Td>
                   <Td className="tabular whitespace-nowrap text-[13px]">{exibirDataHora(r.dataEntrada, r.horaEntrada)}</Td>
                   <Td className="tabular whitespace-nowrap text-[13px]">{r.dataSaida ? exibirDataHora(r.dataSaida, r.horaSaida) : '—'}</Td>
                   <Td><StatusBadge status={r.status} /></Td>
                   <Td><div className="flex justify-end gap-0.5">
-                    <Tip texto="Histórico do paciente / PDF"><Button variant="ghost" size="icon" aria-label="Histórico do paciente" onClick={() => dlg.historicoPaciente(r.nomePaciente)}><History className="h-4 w-4" /></Button></Tip>
+                    <Tip texto="Histórico do paciente / PDF"><Button variant="ghost" size="icon" aria-label="Histórico do paciente" onClick={() => dlg.historicoPaciente(r)}><History className="h-4 w-4" /></Button></Tip>
                     <Tip texto="Histórico da pessoa"><Button variant="ghost" size="icon" aria-label="Histórico da pessoa" onClick={() => dlg.historicoPessoa(r.id)}><UserRoundSearch className="h-4 w-4" /></Button></Tip>
                     <Tip texto="Editar"><Button variant="ghost" size="icon" aria-label="Editar" onClick={() => dlg.editar(r.id)}><Pencil className="h-4 w-4" /></Button></Tip>
                     {pode && <Tip texto="Excluir"><Button variant="ghost" size="icon" aria-label="Excluir" className="text-danger hover:bg-danger-soft" onClick={() => excluir(r)}><Trash2 className="h-4 w-4" /></Button></Tip>}
@@ -129,15 +132,15 @@ function TabRegistros({ pronto }: { pronto: boolean }) {
   );
 }
 
-type Recebeu = '' | 'visita' | 'troca' | 'ambos' | 'qualquer';
+type Recebeu = '' | 'visita' | 'troca' | 'ambos' | 'qualquer' | 'todos';
 
 function TabPacientes({ pronto }: { pronto: boolean }) {
-  const { todos, config } = useHistoricoCompleto();
+  const { todos } = useHistoricoCompleto();
   const { perfil } = useAuth();
   const dlg = useDialogs();
   const per = useFiltroPeriodo();
   const [q, setQ] = useState('');
-  const [recebeu, setRecebeu] = useState<Recebeu>('qualquer');
+  const [recebeu, setRecebeu] = useState<Recebeu>(podeFazer(perfil?.cargo, 'registrar') ? 'qualquer' : 'todos');
   const [pag, setPag] = useState(0);
   const [gerando, setGerando] = useState<string | null>(null);
 
@@ -151,7 +154,7 @@ function TabPacientes({ pronto }: { pronto: boolean }) {
   const pacientes = useMemo(() => {
     const t = normalizar(qAdiado);
     return grupos
-      .filter((h) => !t || normalizar(h.paciente).includes(t))
+      .filter((h) => !t || normalizar(h.paciente).includes(t) || normalizar(h.prontuario).includes(t))
       .filter((h) => {
         const v = h.totalVisitas > 0; const tr = h.totalTrocas > 0;
         return recebeu === 'qualquer' ? v || tr : recebeu === 'visita' ? v : recebeu === 'troca' ? tr : recebeu === 'ambos' ? v && tr : true;
@@ -168,10 +171,10 @@ function TabPacientes({ pronto }: { pronto: boolean }) {
     await new Promise((r) => setTimeout(r, 30)); // deixa o indicador de carregamento aparecer antes do trabalho pesado
     try {
       const { gerarPdfHistoricoPacientes } = await import('@/lib/pdf/historicoPaciente');
-      await gerarPdfHistoricoPacientes(lista, { usuario: perfil?.nome ?? '', logo: config.logoHospital, periodo: periodoTxt });
+      await gerarPdfHistoricoPacientes(lista, { usuario: perfil?.nome ?? '', periodo: periodoTxt });
       void registrarLog('exportar', lista.length === 1 ? `PDF de histórico do paciente ${iniciais(lista[0].paciente)} gerado.` : `PDF consolidado de histórico gerado (${lista.length} pacientes).`);
       toast.success(lista.length === 1 ? 'PDF gerado.' : `PDF com ${lista.length} pacientes gerado.`);
-    } catch (e) { console.error(e); toast.error('Não foi possível gerar o PDF.'); } finally { setGerando(null); }
+    } catch { toast.error('Não foi possível gerar o PDF.'); } finally { setGerando(null); }
   }
 
   return (
@@ -179,8 +182,8 @@ function TabPacientes({ pronto }: { pronto: boolean }) {
       <div className="flex flex-wrap items-end gap-3 border-b p-4">
         <label className="space-y-1 text-xs font-medium text-muted-foreground">De<Input type="date" value={per.ini} onChange={(e) => per.setIni(e.target.value)} className="w-40" /></label>
         <label className="space-y-1 text-xs font-medium text-muted-foreground">Até<Input type="date" value={per.fim} onChange={(e) => per.setFim(e.target.value)} className="w-40" /></label>
-        <div className="w-60"><Select value={recebeu} onChange={(e) => setRecebeu(e.target.value as Recebeu)} aria-label="Recebeu"><option value="qualquer">Recebeu visita e/ou troca</option><option value="visita">Só quem recebeu visita</option><option value="troca">Só quem teve troca</option><option value="ambos">Visita e troca</option></Select></div>
-        <div className="relative min-w-[200px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar paciente…" aria-label="Buscar paciente" /></div>
+        <div className="w-60"><Select value={recebeu} onChange={(e) => setRecebeu(e.target.value as Recebeu)} aria-label="Recebeu"><option value="qualquer">Recebeu visita e/ou troca</option><option value="visita">Só quem recebeu visita</option><option value="troca">Só quem teve troca</option><option value="ambos">Visita e troca</option><option value="todos">Todos os pacientes</option></Select></div>
+        <div className="relative min-w-[200px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Paciente ou prontuário…" aria-label="Buscar paciente" /></div>
         <Button variant="outline" onClick={() => pdf(pacientes.slice(0, 200), 'todos')} loading={gerando === 'todos'} disabled={!pacientes.length}><FileDown className="h-4 w-4" /> PDF de todos ({Math.min(pacientes.length, 200)})</Button>
       </div>
       {!pronto && todos.length < 1 ? <TableSkeleton colunas={6} linhas={10} /> : pacientes.length === 0 ? <EmptyState titulo="Nenhum paciente encontrado" descricao="Nenhum paciente com visita ou troca de acompanhante no filtro escolhido." /> : (
@@ -191,16 +194,16 @@ function TabPacientes({ pronto }: { pronto: boolean }) {
               {pagina.map((h) => {
                 const u = h.registros[0];
                 return (
-                  <Tr key={h.paciente}>
-                    <Td><button className="text-left font-semibold hover:text-primary" onClick={() => dlg.historicoPaciente(h.paciente)}>{h.paciente}</button>{h.atual && <Badge tone="success" className="ml-2">acompanhado</Badge>}</Td>
+                  <Tr key={h.chave}>
+                    <Td><button className="text-left font-semibold hover:text-primary" onClick={() => dlg.historicoPaciente({ nomePaciente: h.paciente, prontuario: h.prontuario })}>{h.paciente}</button>{h.atual && <Badge tone="success" className="ml-2">acompanhado</Badge>}{h.prontuario && <p className="text-xs text-muted-foreground">Pront. {h.prontuario}</p>}</Td>
                     <Td className="whitespace-nowrap">{u?.setor}{u?.leito ? <span className="text-muted-foreground"> · {u.leito}</span> : null}</Td>
                     <Td className="tabular text-center">{h.totalAcompanhantes}</Td>
                     <Td className="tabular text-center"><span className="font-semibold text-visit">{h.totalVisitas}</span></Td>
                     <Td className="tabular text-center"><span className="font-semibold text-warning">{h.totalTrocas}</span></Td>
                     <Td className="tabular whitespace-nowrap text-[13px] text-muted-foreground">{u ? exibirDataHora(u.dataEntrada, u.horaEntrada) : '—'}</Td>
                     <Td><div className="flex justify-end gap-1.5">
-                      <Button size="sm" variant="ghost" onClick={() => dlg.historicoPaciente(h.paciente)}><History className="h-4 w-4" /> Ver</Button>
-                      <Button size="sm" variant="soft" onClick={() => pdf([h], h.paciente)} loading={gerando === h.paciente}><FileDown className="h-4 w-4" /> PDF</Button>
+                      <Button size="sm" variant="ghost" onClick={() => dlg.historicoPaciente({ nomePaciente: h.paciente, prontuario: h.prontuario })}><History className="h-4 w-4" /> Ver</Button>
+                      <Button size="sm" variant="soft" onClick={() => pdf([h], h.chave)} loading={gerando === h.chave}><FileDown className="h-4 w-4" /> PDF</Button>
                     </div></Td>
                   </Tr>
                 );

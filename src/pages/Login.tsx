@@ -8,8 +8,9 @@ import { auth } from '@/lib/firebase';
 import { emailDeLogin } from '@/services/usuarios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/form';
-import { HOSPITAL_NOME } from '@/lib/constants';
+import { HOSPITAL_NOME, SETOR_SISTEMA } from '@/lib/constants';
 import { Bolas, CenaNatal, Luzes, useNatal } from '@/natal/Natal';
+import { LogoSistema } from '@/components/shared/LogoSistema';
 // Foto embutida no código (base64 no build): não depende de internet nem do banco para aparecer.
 import FOTO from '@/assets/login-recepcao.jpg?inline';
 
@@ -19,11 +20,15 @@ const chaoLogin = (host: HTMLElement) => {
   return el ? el.getBoundingClientRect().top - host.getBoundingClientRect().top - 8 : host.clientHeight * .7;
 };
 
+const USUARIO_SALVO = 'hrpi-usuario';
+const lerUsuario = () => { try { return localStorage.getItem(USUARIO_SALVO) ?? ''; } catch { return ''; } };
+
 export default function Login() {
   const natal = useNatal();
   const { login, erroAcesso, limparErro } = useAuth();
   const { tema, alternar } = useTema();
-  const [usuario, setUsuario] = useState('');
+  const [usuario, setUsuario] = useState(lerUsuario);
+  const [lembrar, setLembrar] = useState(() => !!lerUsuario());
   const [senha, setSenha] = useState('');
   const [ver, setVer] = useState(false);
   const [erro, setErro] = useState('');
@@ -34,7 +39,10 @@ export default function Login() {
     setErro(''); limparErro();
     if (!usuario.trim() || !senha) { setErro('Preencha usuário e senha.'); return; }
     setCarregando(true);
-    try { await login(usuario, senha); } catch (err) { setErro((err as Error).message); } finally { setCarregando(false); }
+    try {
+      await login(usuario, senha);
+      try { if (lembrar) localStorage.setItem(USUARIO_SALVO, usuario.trim()); else localStorage.removeItem(USUARIO_SALVO); } catch { /* sem armazenamento */ }
+    } catch (err) { setErro((err as Error).message); } finally { setCarregando(false); }
   }
 
   async function esqueci() {
@@ -47,16 +55,16 @@ export default function Login() {
   return (
     <div className="grid min-h-screen bg-card lg:grid-cols-[minmax(0,1.9fr)_minmax(25rem,1fr)]">
       {/* Foto: ocupa a maior parte da tela; o texto de boas-vindas fica sobre a base escurecida da imagem */}
-      <section className="relative hidden overflow-hidden bg-sidebar lg:block">
+      <section className="relative hidden overflow-hidden bg-brand-deep lg:block">
         <img src={FOTO} alt="Recepcionista atendendo uma paciente no balcão da recepção do hospital" className="absolute inset-0 h-full w-full object-cover object-[72%_50%]" decoding="async" />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#07243a]/95 via-[#07243a]/45 to-transparent" />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#0a2a6b]/95 via-[#1447a8]/50 to-[#1d5fe0]/10" />
         {natal && <><CenaNatal densidade={110} chao={chaoLogin} /><Luzes /><Bolas className="left-[56%]" /></>}
         <div className="absolute inset-x-0 bottom-0 p-10 text-white xl:p-14">
           <h2 data-natal-chao className="max-w-2xl text-4xl font-bold leading-tight tracking-tight xl:text-5xl">Recepção organizada,<br />cuidado mais próximo.</h2>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-white/80">Entradas, trocas de acompanhante e visitas em um só lugar, com rastreabilidade e proteção de dados.</p>
           <div className="mt-5 flex flex-wrap gap-2.5">
             {([[Users, 'Atendimento integrado'], [HeartHandshake, 'Cuidado com as pessoas'], [ShieldCheck, 'Conforme LGPD']] as const).map(([Icon, t]) => (
-              <span key={t} className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-white backdrop-blur"><Icon size={14} className="text-teal-300" /> {t}</span>
+              <span key={t} className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-white backdrop-blur"><Icon size={14} className="text-blue-200" /> {t}</span>
             ))}
           </div>
         </div>
@@ -64,9 +72,9 @@ export default function Login() {
 
       <section className="relative flex min-h-screen flex-col px-6 py-8 sm:px-12 lg:px-14">
         <div className="flex items-start justify-between">
-          <div className="leading-tight">
-            <div className="text-xl font-extrabold tracking-tight text-primary">HRPI</div>
-            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Controle de Recepção</div>
+          <div className="flex flex-col items-center">
+            <LogoSistema className="h-16 w-auto" />
+            <span className="mt-1 text-[11px] font-bold uppercase tracking-[0.3em] text-muted-foreground">{SETOR_SISTEMA}</span>
           </div>
           <button type="button" onClick={alternar} className="rounded-md border p-2 text-muted-foreground hover:bg-muted" aria-label={tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}>{tema === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
         </div>
@@ -83,15 +91,19 @@ export default function Login() {
             <div className="space-y-1.5">
               <label htmlFor="usuario" className="text-[13px] font-medium">E-mail ou usuário</label>
               <div className="relative"><Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="usuario" className="h-11 pl-9" value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" autoFocus spellCheck={false} autoCapitalize="none" /></div>
+                <Input id="usuario" className="h-11 pl-9" value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" autoFocus={!usuario} spellCheck={false} autoCapitalize="none" /></div>
             </div>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between"><label htmlFor="senha" className="text-[13px] font-medium">Senha</label>
                 <button type="button" onClick={esqueci} className="text-xs font-medium text-primary hover:underline">Esqueci minha senha</button></div>
               <div className="relative"><Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="senha" className="h-11 pl-9 pr-10" type={ver ? 'text' : 'password'} value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" />
+                <Input id="senha" className="h-11 pl-9 pr-10" type={ver ? 'text' : 'password'} value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" autoFocus={!!usuario} />
                 <button type="button" onClick={() => setVer((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-muted-foreground hover:text-foreground" aria-label={ver ? 'Ocultar senha' : 'Mostrar senha'}>{ver ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>
             </div>
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] text-muted-foreground">
+              <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={lembrar} onChange={(e) => setLembrar(e.target.checked)} />
+              Lembrar meu usuário neste computador
+            </label>
             {msg && <div role="alert" className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-[13px] text-danger"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{msg}</div>}
             <Button type="submit" size="lg" className="w-full" loading={carregando}>Entrar <ArrowRight className="h-4 w-4" /></Button>
           </form>

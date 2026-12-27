@@ -13,7 +13,6 @@ export interface OpcoesRelatorio {
   presentes: Registro[];
   setor?: string;
   usuario: string;
-  logo?: string | null;
 }
 
 export async function gerarRelatorioPdf(o: OpcoesRelatorio) {
@@ -22,7 +21,7 @@ export async function gerarRelatorioPdf(o: OpcoesRelatorio) {
   const presentes = o.setor ? o.presentes.filter((r) => r.setor === o.setor) : o.presentes;
   const dados = o.dados;
 
-  let y = cabecalho(doc, `Relatório ${o.titulo}${o.setor ? ` - ${o.setor}` : ''}`, `Período: ${o.periodoTxt}`, o.logo);
+  let y = cabecalho(doc, `Relatório ${o.titulo}${o.setor ? ` - ${o.setor}` : ''}`, `Período: ${o.periodoTxt}`);
 
   const acomp = dados.filter((r) => r.tipo === 'acompanhante');
   const visit = dados.filter((r) => r.tipo === 'visita');
