@@ -42,8 +42,10 @@ function mapear(val: Record<string, Record<string, unknown>> | null): Registro[]
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const { perfil } = useAuth();
-  /** Perfil Nutrição: só enxerga os presentes (as regras do banco também impedem o resto). */
-  const soPresentes = perfil?.cargo === 'Nutrição';
+  /** Perfis Nutrição e NIR: só enxergam os presentes (as regras do banco também impedem o resto). */
+  const soPresentes = perfil?.cargo === 'Nutrição' || perfil?.cargo === 'NIR';
+  /** A Secretaria Hospitalar só consulta: não lê bloqueios e não grava nada (nem o encerramento automático de visitas). */
+  const somenteLeitura = soPresentes || perfil?.cargo === 'Secretaria Hospitalar';
   const [presentes, setPresentes] = useState<Registro[]>([]);
   const [presentesPronto, setPresentesPronto] = useState(false);
   const [historico, setHistorico] = useState<Registro[]>([]);
@@ -76,10 +78,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [erro, tentativa]);
 
   // 2) Pequenos conjuntos (bloqueios e configurações)
-  useEffect(() => soPresentes ? undefined : onValue(ref(db, 'bloqueios'), (s) => {
+  useEffect(() => somenteLeitura ? undefined : onValue(ref(db, 'bloqueios'), (s) => {
     const v = (s.val() ?? {}) as Record<string, Bloqueio>;
     setBloqueios(Object.entries(v).map(([id, b]) => ({ ...b, id: b.id || id })));
-  }, () => undefined), [tentativa, soPresentes]);
+  }, () => undefined), [tentativa, somenteLeitura]);
   useEffect(() => onValue(ref(db, 'configuracoes'), (s) => { setConfig((s.val() ?? {}) as Configuracoes); setConfigPronta(true); }, () => setConfigPronta(true)), [tentativa]);
 
   // 3) Histórico completo — após os presentes (ou quando uma tela pedir)
@@ -97,14 +99,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const presentesRef = useRef(presentes);
   presentesRef.current = presentes;
   useEffect(() => {
-    if (soPresentes) return;
+    if (somenteLeitura) return;
     const rodar = () => { void encerrarVisitasVencidas(presentesRef.current).catch(() => undefined); };
     rodar();
     const id = window.setInterval(rodar, 30_000);
     const vis = () => { if (document.visibilityState === 'visible') rodar(); };
     document.addEventListener('visibilitychange', vis);
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', vis); };
-  }, [presentesPronto, soPresentes]);
+  }, [presentesPronto, somenteLeitura]);
 
   const garantirHistorico = useCallback(() => setHistoricoAtivo(true), []);
   const todos = historicoPronto ? historico : presentes;

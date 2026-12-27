@@ -1,34 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
-import * as Collapsible from '@radix-ui/react-collapsible';
-import { ChevronDown, ChevronsLeft, ChevronsRight, HeartPulse, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { ChevronsLeft, ChevronsRight, Search, ShieldCheck, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { podeFazer } from '@/lib/permissions';
 import { gruposVisiveis, NAV_INICIO, NAV_TOPO, type NavItem } from '@/lib/nav';
+import { normalizar } from '@/lib/text';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
-import { agruparDuplicados, pendentesPresenca } from '@/lib/stats';
+import { LogoSistema } from '@/components/shared/LogoSistema';
+import { pendencias as calcularPendencias } from '@/lib/pendencias';
 import { Tip } from '@/components/ui/tooltip';
-import { HOSPITAL_NOME, VERSAO } from '@/lib/constants';
+import { VERSAO } from '@/lib/constants';
 import { Gorro, useNatal } from '@/natal/Natal';
 
-function Logo({ src, compacto }: { src?: string | null; compacto?: boolean }) {
+/** Logo centralizada no topo do menu: leva ao Início e fecha o que estiver aberto. */
+function Logo({ compacto, onClick }: { compacto: boolean; onClick: () => void }) {
   const natal = useNatal();
   return (
-    <div className={cn('flex items-center gap-3', natal ? 'overflow-visible' : 'overflow-hidden')}>
-      <span className="relative shrink-0">
-        <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg bg-white/10 ring-1 ring-white/10">
-          {src ? <img src={src} alt="Logo do hospital" className="h-full w-full object-contain p-1" /> : <HeartPulse className="h-5 w-5 text-teal-300" aria-hidden />}
-        </span>
-        {natal && <Gorro />}
-      </span>
-      {!compacto && (
-        <div className="min-w-0 leading-tight">
-          <p className="truncate text-sm font-bold tracking-wide text-white">HRPI</p>
-          <p className="truncate text-[11px] text-sidebar-muted">Controle de Recepção</p>
-        </div>
-      )}
-    </div>
+    <Link to="/" onClick={onClick} aria-label="Ir para o início" title="Ir para o início"
+      className="relative mx-auto flex items-center justify-center rounded-lg p-1.5 transition-opacity hover:opacity-80">
+      <LogoSistema simbolo={compacto} className={compacto ? 'h-10 w-11' : 'h-16 w-auto'} />
+      {natal && <Gorro />}
+    </Link>
   );
 }
 
@@ -41,8 +34,10 @@ function Item({ item, compacto, onNavigate, contador }: { item: NavItem; compact
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          'group relative flex items-center gap-3 rounded-md px-3 py-2 text-[13.5px] font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-white',
-          isActive && 'bg-sidebar-accent text-white before:absolute before:-left-3 before:top-1.5 before:h-[calc(100%-12px)] before:w-[3px] before:rounded-full before:bg-teal-400',
+          'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors',
+          isActive
+            ? 'bg-sidebar-accent font-semibold text-primary before:absolute before:-left-3 before:top-1.5 before:h-[calc(100%-12px)] before:w-1 before:rounded-r-full before:bg-primary'
+            : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-primary',
           compacto && 'justify-center px-0',
         )
       }
@@ -51,7 +46,7 @@ function Item({ item, compacto, onNavigate, contador }: { item: NavItem; compact
       {!compacto && <span className="flex-1 truncate">{item.rotulo}</span>}
       {!!contador && contador > 0 && (
         <span
-          className={cn('flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-slate-950', compacto && 'absolute -right-0.5 -top-0.5 h-4 min-w-4 px-1 text-[10px]')}
+          className={cn('flex h-5 min-w-5 items-center justify-center rounded-full bg-warning-soft px-1.5 text-[11px] font-bold text-warning', compacto && 'absolute -right-0.5 -top-0.5 h-4 min-w-4 px-1 text-[10px]')}
           aria-label={`${contador} pendências`}
         >
           {contador > 99 ? '99+' : contador}
@@ -62,19 +57,26 @@ function Item({ item, compacto, onNavigate, contador }: { item: NavItem; compact
   return compacto ? <Tip texto={item.rotulo} lado="right">{link}</Tip> : link;
 }
 
-export function Sidebar({ aberta, onFechar, recolhida, onRecolher }: { aberta: boolean; onFechar: () => void; recolhida: boolean; onRecolher: () => void }) {
+const Titulo = ({ children }: { children: string }) => (
+  <p className="mb-1 mt-4 px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">{children}</p>
+);
+
+export function Sidebar({ aberta, onFechar, recolhida, onRecolher, onInicio }: { aberta: boolean; onFechar: () => void; recolhida: boolean; onRecolher: () => void; onInicio: () => void }) {
   const { perfil } = useAuth();
-  const { presentes, config } = useData();
-  const { pathname } = useLocation();
+  const { presentes } = useData();
+  const nav = useNavigate();
+  const [busca, setBusca] = useState('');
   const grupos = useMemo(() => gruposVisiveis(perfil?.cargo), [perfil?.cargo]);
-  const pendencias = useMemo(() => pendentesPresenca(presentes).length + agruparDuplicados(presentes).length, [presentes]);
+  const pendencias = useMemo(() => calcularPendencias(presentes).total, [presentes]);
+  const podeRegistrar = podeFazer(perfil?.cargo, 'registrar');
+  const compacto = recolhida && !aberta; // na gaveta (celular) o menu é sempre expandido
 
-  const grupoAtivo = grupos.find((g) => g.itens.some((i) => i.to === pathname))?.id;
-  // Acordeão: começa fechado; abre o grupo da página atual e mantém no máximo UM grupo aberto
-  const [aberto, setAberto] = useState<string | null>(grupoAtivo ?? null);
-  useEffect(() => { if (grupoAtivo) setAberto(grupoAtivo); }, [grupoAtivo]);
-
-  const compacto = recolhida && !aberta; // no mobile (gaveta) sempre expandida
+  const termo = normalizar(busca);
+  const achados = termo
+    ? [NAV_INICIO, ...(podeRegistrar ? [NAV_TOPO] : []), ...grupos.flatMap((g) => g.itens)].filter((i) => normalizar(i.rotulo).includes(termo))
+    : [];
+  const navegou = () => { setBusca(''); onFechar(); };
+  const voltarAoInicio = () => { setBusca(''); onInicio(); };
 
   return (
     <>
@@ -82,64 +84,67 @@ export function Sidebar({ aberta, onFechar, recolhida, onRecolher }: { aberta: b
       <aside
         aria-label="Navegação principal"
         className={cn(
-          'fixed inset-y-0 left-0 z-40 flex flex-col border-r border-sidebar-border bg-gradient-to-b from-[#0A2A40] to-[#0B3248] text-sidebar-foreground transition-[width,transform] dark:from-[#071b2b] dark:to-[#081f31] duration-200 lg:static lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-40 flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width,transform] duration-200 lg:static lg:translate-x-0',
           aberta ? 'translate-x-0' : '-translate-x-full',
-          compacto ? 'w-[72px]' : 'w-[288px]',
+          compacto ? 'w-[76px]' : 'w-[17rem]',
         )}
       >
-        <div className={cn('flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-4', compacto && 'justify-center px-0')}>
-          <Logo src={config.logoHospital} compacto={compacto} />
-          <button onClick={onFechar} className="rounded-md p-1.5 text-sidebar-muted hover:bg-sidebar-accent hover:text-white lg:hidden" aria-label="Fechar menu"><X className="h-5 w-5" /></button>
+        <div className="relative flex h-24 shrink-0 items-center justify-center border-b border-sidebar-border px-4">
+          <Logo compacto={compacto} onClick={voltarAoInicio} />
+          <button onClick={onFechar} className="absolute right-2 top-2 rounded-md p-1.5 text-sidebar-muted hover:bg-sidebar-accent hover:text-primary lg:hidden" aria-label="Fechar menu"><X className="h-5 w-5" /></button>
         </div>
 
-        <nav className="sidebar-scroll flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          <Item item={NAV_INICIO} compacto={compacto} onNavigate={onFechar} />
-          {podeFazer(perfil?.cargo, 'registrar') && <Item item={NAV_TOPO} compacto={compacto} onNavigate={onFechar} contador={pendencias} />}
+        {!compacto && (
+          <div className="px-4 pt-3">
+            <label className="relative block">
+              <span className="sr-only">Buscar no menu</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sidebar-muted" aria-hidden />
+              <input
+                value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar no menu…"
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setBusca('');
+                  if (e.key === 'Enter' && achados[0]) { nav(achados[0].to); navegou(); }
+                }}
+                className="h-9 w-full rounded-lg border border-sidebar-border bg-background pl-9 pr-3 text-[13px] outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
+              />
+            </label>
+          </div>
+        )}
 
-          {grupos.map((g) => {
-            const Icone = g.icone;
-            // Grupo com um único item (ex.: Privacidade) vira link direto
-            if (g.itens.length === 1) return <Item key={g.id} item={{ ...g.itens[0], rotulo: g.itens[0].rotulo }} compacto={compacto} onNavigate={onFechar} />;
-            if (compacto) {
-              return (
-                <div key={g.id} className="my-2 space-y-1 border-t border-sidebar-border pt-2">
-                  {g.itens.map((i) => <Item key={i.to} item={i} compacto onNavigate={onFechar} />)}
-                </div>
-              );
-            }
-            const open = aberto === g.id;
-            return (
-              <Collapsible.Root key={g.id} open={open} onOpenChange={(o) => setAberto(o ? g.id : null)} className="pt-1">
-                <Collapsible.Trigger
-                  className={cn(
-                    'group flex w-full items-center gap-3 rounded-md px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-sidebar-muted transition-colors hover:text-white',
-                    grupoAtivo === g.id && 'text-teal-300',
-                  )}
-                >
-                  <Icone className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="flex-1 text-left">{g.rotulo}</span>
-                  <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', open && 'rotate-180')} aria-hidden />
-                </Collapsible.Trigger>
-                <Collapsible.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-                  <div className="ml-[18px] space-y-0.5 border-l border-sidebar-border pb-1 pl-3 pt-0.5">
-                    {g.itens.map((i) => <Item key={i.to} item={i} compacto={false} onNavigate={onFechar} />)}
+        <nav className="sidebar-scroll flex-1 overflow-y-auto px-4 pb-4 pt-2">
+          {termo && !compacto ? (
+            <div className="mt-2 space-y-0.5">
+              {achados.length ? achados.map((i) => <Item key={i.to} item={i} compacto={false} onNavigate={navegou} />)
+                : <p className="px-3 py-6 text-center text-xs text-sidebar-muted">Nenhuma opção encontrada.</p>}
+            </div>
+          ) : (
+            <>
+              <div className="mt-2 space-y-0.5">
+                <Item item={NAV_INICIO} compacto={compacto} onNavigate={onFechar} />
+                {podeRegistrar && <Item item={NAV_TOPO} compacto={compacto} onNavigate={onFechar} contador={pendencias} />}
+              </div>
+              {grupos.map((g) => (
+                <section key={g.id} aria-label={g.rotulo} className={compacto ? 'my-2 space-y-0.5 border-t border-sidebar-border pt-2' : undefined}>
+                  {!compacto && <Titulo>{g.rotulo}</Titulo>}
+                  <div className="space-y-0.5">
+                    {g.itens.map((i) => <Item key={i.to} item={i} compacto={compacto} onNavigate={onFechar} contador={i.to === '/pendencias' ? pendencias : undefined} />)}
                   </div>
-                </Collapsible.Content>
-              </Collapsible.Root>
-            );
-          })}
+                </section>
+              ))}
+            </>
+          )}
         </nav>
 
-        <div className={cn('border-t border-sidebar-border p-3', compacto && 'flex justify-center')}>
+        <div className={cn('border-t border-sidebar-border p-3', compacto && 'flex flex-col items-center')}>
           {!compacto && (
-            <p className="mb-2 px-1 text-[11px] leading-snug text-sidebar-muted">
-              {HOSPITAL_NOME}
-              <span className="mt-0.5 block opacity-70">Sistema {VERSAO}</span>
+            <p className="mb-2 flex items-start gap-1.5 px-1 text-[11px] leading-snug text-sidebar-muted">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" aria-hidden />
+              <span>Ambiente seguro · acessos auditados<span className="block opacity-80">HRPI · {VERSAO} · LGPD</span></span>
             </p>
           )}
           <button
             onClick={onRecolher}
-            className="hidden w-full items-center justify-center gap-2 rounded-md py-2 text-xs font-medium text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-white lg:flex"
+            className="hidden w-full items-center justify-center gap-2 rounded-md py-2 text-xs font-medium text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-primary lg:flex"
             aria-label={recolhida ? 'Expandir menu' : 'Recolher menu'}
           >
             {recolhida ? <ChevronsRight className="h-4 w-4" /> : <><ChevronsLeft className="h-4 w-4" /> Recolher menu</>}

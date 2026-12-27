@@ -5,8 +5,9 @@ export default {
   theme: {
     container: { center: true, padding: '1rem' },
     extend: {
-      fontFamily: { sans: ['"Inter Variable"', 'Inter', 'system-ui', 'sans-serif'] },
+      fontFamily: { sans: ['Poppins', 'system-ui', 'sans-serif'] },
       colors: {
+        brand: { deep: 'hsl(var(--brand-deep))' },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',

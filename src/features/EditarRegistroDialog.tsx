@@ -16,7 +16,7 @@ export default function EditarRegistroDialog({ registroId, onClose }: { registro
   const r = porId(registroId);
   const f = useForm({
     nome: r?.nomeAcompanhante ?? '', documento: r?.documento ?? '', telefone: r?.telefone ?? '', parentesco: r?.parentesco ?? '',
-    nomePaciente: r?.nomePaciente ?? '', setor: r?.setor ?? '', leito: r?.leito ?? '', observacao: r?.observacao ?? '',
+    nomePaciente: r?.nomePaciente ?? '', prontuario: r?.prontuario ?? '', setor: r?.setor ?? '', leito: r?.leito ?? '', observacao: r?.observacao ?? '',
   });
   const [salvando, setSalvando] = useState(false);
 
@@ -29,7 +29,7 @@ export default function EditarRegistroDialog({ registroId, onClose }: { registro
     try {
       await editarRegistro(registroId, {
         nomeAcompanhante: f.valores.nome, documento: f.valores.documento, telefone: f.valores.telefone, parentesco: f.valores.parentesco,
-        nomePaciente: f.valores.nomePaciente, setor: f.valores.setor, leito: f.valores.leito, observacao: f.valores.observacao,
+        nomePaciente: f.valores.nomePaciente, prontuario: f.valores.prontuario, setor: f.valores.setor, leito: f.valores.leito, observacao: f.valores.observacao,
       });
       toast.success('Registro atualizado.');
       onClose();
@@ -38,7 +38,7 @@ export default function EditarRegistroDialog({ registroId, onClose }: { registro
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent tamanho="md" icone={<Pencil className="h-5 w-5" />} titulo="Editar registro" descricao="Corrija os dados informados na recepção.">
+      <DialogContent tamanho="md" icone={<Pencil className="h-5 w-5" />} titulo="Editar registro" descricao="Correção de dados. Se o paciente mudou de local, use Transferir para manter o histórico.">
         <form onSubmit={salvar} className="flex min-h-0 flex-1 flex-col" noValidate>
           <DialogBody className="grid gap-4 sm:grid-cols-2">
             <Field label="Nome" required error={f.erros.nome}>{(id) => <Input id={id} value={f.valores.nome} onChange={(e) => f.set('nome', e.target.value)} aria-invalid={!!f.erros.nome} autoComplete="off" />}</Field>
@@ -48,6 +48,7 @@ export default function EditarRegistroDialog({ registroId, onClose }: { registro
               <Select id={id} value={f.valores.parentesco} onChange={(e) => f.set('parentesco', e.target.value)}><option value="">Selecione…</option>{PARENTESCOS.map((p) => <option key={p}>{p}</option>)}</Select>
             )}</Field>
             <Field label="Paciente" required error={f.erros.nomePaciente}>{(id) => <Input id={id} value={f.valores.nomePaciente} onChange={(e) => f.set('nomePaciente', e.target.value)} aria-invalid={!!f.erros.nomePaciente} autoComplete="off" />}</Field>
+            <Field label="Prontuário">{(id) => <Input id={id} value={f.valores.prontuario} onChange={(e) => f.set('prontuario', e.target.value)} autoComplete="off" maxLength={30} />}</Field>
             <Field label="Setor" required error={f.erros.setor}>{(id) => (
               <Select id={id} value={f.valores.setor} onChange={(e) => f.set('setor', e.target.value)}><option value="">Selecione…</option>{SETORES.map((p) => <option key={p}>{p}</option>)}</Select>
             )}</Field>

@@ -5,38 +5,41 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from '@/components/ui
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Table, THead, Th, Td, Tr, EmptyState } from '@/components/ui/table';
+import { EmptyState } from '@/components/ui/table';
+import type { RefPaciente } from '@/lib/paciente';
 import { useHistoricoCompleto } from '@/context/DataContext';
 import { useAuth } from '@/context/AuthContext';
 import { historicoDoPaciente } from '@/lib/stats';
-import { exibirData, exibirDataHora } from '@/lib/datetime';
+import { exibirData } from '@/lib/datetime';
 import { iniciais } from '@/lib/text';
 import { registrarLog } from '@/services/logs';
 
-const tomEvento = { Entrada: 'success', Saída: 'neutral', Troca: 'warning', 'Troca de acompanhante': 'warning' } as const;
+const tomEvento = { Entrada: 'success', Saída: 'neutral', Troca: 'warning', 'Troca de acompanhante': 'warning', Transferência: 'info' } as const;
+const corPonto = { Entrada: 'bg-success', Saída: 'bg-muted-foreground', Troca: 'bg-warning', 'Troca de acompanhante': 'bg-warning', Transferência: 'bg-info' } as const;
 
-export default function HistoricoPacienteDialog({ nomePaciente, onClose }: { nomePaciente: string; onClose: () => void }) {
-  const { todos, historicoPronto, config } = useHistoricoCompleto();
+export default function HistoricoPacienteDialog({ paciente, onClose }: { paciente: RefPaciente; onClose: () => void }) {
+  const { todos, historicoPronto } = useHistoricoCompleto();
   const { perfil } = useAuth();
   const [gerando, setGerando] = useState(false);
-  const h = useMemo(() => historicoDoPaciente(todos, nomePaciente), [todos, nomePaciente]);
+  const h = useMemo(() => historicoDoPaciente(todos, paciente), [todos, paciente]);
+  const { nomePaciente } = paciente;
+  const cronologia = useMemo(() => [...h.eventos].reverse(), [h]);
 
   async function gerarPdf() {
     setGerando(true);
     try {
       const { gerarPdfHistoricoPacientes } = await import('@/lib/pdf/historicoPaciente');
-      await gerarPdfHistoricoPacientes([h], { usuario: perfil?.nome ?? '', logo: config.logoHospital });
+      await gerarPdfHistoricoPacientes([h], { usuario: perfil?.nome ?? '' });
       void registrarLog('exportar', `PDF de histórico do paciente ${iniciais(nomePaciente)} gerado.`);
       toast.success('PDF do histórico gerado.');
-    } catch (e) {
-      console.error(e);
+    } catch {
       toast.error('Não foi possível gerar o PDF.');
     } finally { setGerando(false); }
   }
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent tamanho="xl" icone={<History className="h-5 w-5" />} titulo={`Histórico de ${nomePaciente}`} descricao="Acompanhantes, visitas e trocas registradas para este paciente.">
+      <DialogContent tamanho="lg" icone={<History className="h-5 w-5" />} titulo={`Linha do tempo de ${nomePaciente}`} descricao={h.prontuario ? `Prontuário ${h.prontuario}` : 'Sem número de prontuário: registros reunidos pelo nome.'}>
         <DialogBody className="space-y-5">
           {!historicoPronto && todos.length === 0 ? (
             <div className="space-y-3" role="status" aria-label="Carregando histórico"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" /></div>
@@ -60,23 +63,26 @@ export default function HistoricoPacienteDialog({ nomePaciente, onClose }: { nom
                 {h.atual ? <span>Acompanhado(a) por <strong>{h.atual.nomeAcompanhante}</strong> desde {exibirData(h.atual.dataEntrada)}.</span> : <span className="text-muted-foreground">Sem acompanhante presente no momento.</span>}
               </div>
               {!historicoPronto && <p className="text-xs text-muted-foreground">Carregando o restante do histórico…</p>}
-              <div className="overflow-hidden rounded-lg border">
-                <Table>
-                  <THead><tr><Th>Data / hora</Th><Th>Tipo</Th><Th>Evento</Th><Th>Pessoa</Th><Th>Detalhes</Th></tr></THead>
-                  <tbody>
-                    {h.eventos.map((e, i) => (
-                      <Tr key={`${e.registroId}-${i}`}>
-                        <Td className="tabular whitespace-nowrap">{exibirDataHora(e.dataHora.split(' ')[0], e.dataHora.split(' ')[1])}</Td>
-                        <Td>{e.tipo}</Td>
-                        <Td><Badge tone={tomEvento[e.evento]}>{e.evento}</Badge></Td>
-                        <Td className="font-medium">{e.pessoa}</Td>
-                        <Td className="max-w-[320px] text-[13px] text-muted-foreground">{e.detalhe}</Td>
-                      </Tr>
-                    ))}
-                  </tbody>
-                </Table>
-                {h.eventos.length === 0 && <EmptyState titulo="Nenhum evento encontrado" />}
-              </div>
+              {cronologia.length === 0 ? <EmptyState titulo="Nenhum evento encontrado" /> : (
+                <ol className="ml-2 border-l-2 pl-5">
+                  {cronologia.map((e, i) => {
+                    const [data, hora] = e.dataHora.split(' ');
+                    const novoDia = i === 0 || cronologia[i - 1].dataHora.split(' ')[0] !== data;
+                    return (
+                      <li key={`${e.registroId}-${i}`} className="relative pb-3">
+                        {novoDia && <p className="mb-2 mt-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">{exibirData(data)}</p>}
+                        <div className="relative flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          <span aria-hidden className={`absolute -left-[27px] top-1.5 h-3 w-3 rounded-full ring-4 ring-popover ${corPonto[e.evento]}`} />
+                          <span className="tabular w-12 text-sm font-semibold">{(hora ?? '').slice(0, 5)}</span>
+                          <Badge tone={tomEvento[e.evento]}>{e.evento}</Badge>
+                          {e.tipo !== 'Paciente' && <span className="text-sm font-semibold">{e.pessoa} <span className="font-normal text-muted-foreground">({e.tipo.toLowerCase()})</span></span>}
+                        </div>
+                        <p className="mt-0.5 pl-[60px] text-[13px] text-muted-foreground">{e.detalhe}</p>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
             </>
           )}
         </DialogBody>

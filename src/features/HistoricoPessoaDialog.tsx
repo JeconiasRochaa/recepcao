@@ -34,7 +34,7 @@ export default function HistoricoPessoaDialog({ registroId, onClose }: { registr
                     {lista.map((r) => (
                       <Tr key={r.id}>
                         <Td><TipoBadge tipo={r.tipo} /></Td>
-                        <Td><button className="font-semibold text-primary hover:underline" onClick={() => { onClose(); dlg.historicoPaciente(r.nomePaciente); }}>{r.nomePaciente}</button></Td>
+                        <Td><button className="font-semibold text-primary hover:underline" onClick={() => { onClose(); dlg.historicoPaciente(r); }}>{r.nomePaciente}</button></Td>
                         <Td>{r.setor}{r.leito ? ` / Leito ${r.leito}` : ''}</Td>
                         <Td className="tabular whitespace-nowrap">{exibirDataHora(r.dataEntrada, r.horaEntrada)}</Td>
                         <Td className="tabular whitespace-nowrap">{r.dataSaida ? exibirDataHora(r.dataSaida, r.horaSaida) : '—'}</Td>

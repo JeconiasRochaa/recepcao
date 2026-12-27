@@ -15,6 +15,8 @@ const base = {
     soc: { nome: 'Sonia Social', email: 'so@x.br', cargo: 'Serviço Social', ativo: true },
     nut: { nome: 'Nara Nutri', login: 'nara', cargo: 'Nutrição', ativo: true },
     legado: { nome: 'Antigo Sem Email', cargo: 'Recepcionista', ativo: true },
+    nir: { nome: 'Nilo Regulador', login: 'nir', cargo: 'NIR', ativo: true },
+    sec: { nome: 'Sueli Secretaria', login: 'sueli', cargo: 'Secretaria Hospitalar', ativo: true },
     off: { nome: 'Inativo', email: 'i@x.br', cargo: 'Recepcionista', ativo: false },
   },
   sistema: { inicializado: true },
@@ -146,6 +148,56 @@ esperar('supervisor exclui recepcionista', como('sup').write('/usuarios/rec', nu
 esperar('supervisor NÃO exclui administrador', como('sup').write('/usuarios/adm', null), false);
 esperar('recepcionista NÃO exclui usuário', como('rec').write('/usuarios/soc', null), false);
 esperar('log gravado em atualização multi-caminho (como o app faz)', como('rec').update('/', { 'logs/lm': log('lm', 'rec', { acao: 'login' }) }), true);
+
+console.log('— Perfil NIR (transferência de setor/leito), prontuário');
+const trf = (id, extra = {}) => ({ id, ts: NOW, deSetor: 'Pediatria', deLeito: '1', paraSetor: 'Oncologia I', paraLeito: '2', por: 'Nilo', motivo: '', ...extra });
+const mover = { 'acompanhantes/r1/setor': 'Oncologia I', 'acompanhantes/r1/leito': '2', 'acompanhantes/r1/transferencias/t1': trf('t1'), 'logs/lt': log('lt', 'nir', { acao: 'transferencia' }) };
+esperar('NIR lê os presentes (consulta filtrada)', como('nir').read('/acompanhantes', Q), true);
+esperar('NIR NÃO lê o histórico completo', como('nir').read('/acompanhantes'), false);
+esperar('NIR transfere (como o app grava)', como('nir').update('/', mover), true);
+esperar('NIR NÃO altera nome do paciente', como('nir').write('/acompanhantes/r1/nomePaciente', 'Outro'), false);
+esperar('NIR NÃO dá saída', como('nir').write('/acompanhantes/r1/status', 'saiu'), false);
+esperar('NIR NÃO cria registro', como('nir').write('/acompanhantes/n1', novoReg('n1')), false);
+esperar('NIR NÃO exclui registro', como('nir').write('/acompanhantes/r1', null), false);
+esperar('NIR NÃO apaga o setor', como('nir').write('/acompanhantes/r1/setor', null), false);
+esperar('NIR NÃO apaga o leito', como('nir').write('/acompanhantes/r1/leito', null), false);
+esperar('NIR NÃO move registro inexistente', como('nir').write('/acompanhantes/zz/setor', 'Pediatria'), false);
+esperar('transferência sem destino é rejeitada', como('nir').write('/acompanhantes/r1/transferencias/t2', trf('t2', { paraSetor: '' })), false);
+esperar('nutrição NÃO transfere', como('nut').update('/', { 'acompanhantes/r1/setor': 'Oncologia I' }), false);
+esperar('recepcionista transfere', como('rec').update('/', { ...mover, 'logs/lt': log('lt', 'rec', { acao: 'transferencia' }) }), true);
+const comHist = targaryen.database(rules, { ...base, acompanhantes: { r1: { ...base.acompanhantes.r1, transferencias: { t1: trf('t1') } } } }).with({ now: NOW });
+esperar('NIR NÃO reescreve transferência já gravada', comHist.as({ uid: 'nir' }).write('/acompanhantes/r1/transferencias/t1', trf('t1', { por: 'x' }), { now: NOW }), false);
+esperar('NIR NÃO apaga transferência', comHist.as({ uid: 'nir' }).write('/acompanhantes/r1/transferencias/t1', null, { now: NOW }), false);
+const saiu = targaryen.database(rules, { ...base, acompanhantes: { r1: { ...base.acompanhantes.r1, status: 'saiu' } } }).with({ now: NOW });
+esperar('NIR NÃO move quem já saiu', saiu.as({ uid: 'nir' }).write('/acompanhantes/r1/setor', 'Oncologia I', { now: NOW }), false);
+esperar('NIR NÃO lê bloqueios', como('nir').read('/bloqueios'), false);
+esperar('NIR NÃO lê logs', como('nir').read('/logs'), false);
+esperar('admin cria usuário NIR', como('adm').write('/usuarios/novo3', { nome: 'Novo NIR', login: 'nir2', cargo: 'NIR', ativo: true, primeiroAcesso: true }), true);
+esperar('recepcionista grava registro com prontuário', como('rec').write('/acompanhantes/n1', { ...novoReg('n1'), prontuario: '000123' }), true);
+esperar('serviço social bloqueia com prontuário', como('soc').write('/bloqueios/b1', { id: 'b1', paciente: 'João', prontuario: '000123', motivo: 'Isolamento', ativo: true }), true);
+
+console.log('— Perfil Secretaria Hospitalar (somente consulta do histórico), horário de visitas, campos desconhecidos');
+esperar('secretaria lê o histórico completo', como('sec').read('/acompanhantes'), true);
+esperar('secretaria lê os presentes', como('sec').read('/acompanhantes', Q), true);
+esperar('secretaria NÃO cria registro', como('sec').write('/acompanhantes/n1', novoReg('n1')), false);
+esperar('secretaria NÃO altera registro', como('sec').write('/acompanhantes/r1/nomePaciente', 'Outro'), false);
+esperar('secretaria NÃO dá saída', como('sec').write('/acompanhantes/r1/status', 'saiu'), false);
+esperar('secretaria NÃO transfere', como('sec').update('/', { 'acompanhantes/r1/setor': 'Oncologia I' }), false);
+esperar('secretaria NÃO exclui registro', como('sec').write('/acompanhantes/r1', null), false);
+esperar('secretaria NÃO lê bloqueios', como('sec').read('/bloqueios'), false);
+esperar('secretaria NÃO cria bloqueio', como('sec').write('/bloqueios/b1', { id: 'b1', paciente: 'João', motivo: 'x', ativo: true }), false);
+esperar('secretaria NÃO lê logs', como('sec').read('/logs'), false);
+esperar('secretaria NÃO lista usuários', como('sec').read('/usuarios'), false);
+esperar('secretaria NÃO altera configurações', como('sec').write('/configuracoes/tema', 'light'), false);
+esperar('secretaria NÃO se promove', como('sec').write('/usuarios/sec/cargo', 'Administrador'), false);
+esperar('secretaria registra o próprio log (declaração emitida)', como('sec').write('/logs/ls', log('ls', 'sec', { acao: 'exportar' })), true);
+esperar('secretaria NÃO grava log em nome de outro', como('sec').write('/logs/ls2', log('ls2', 'adm', { acao: 'exportar' })), false);
+esperar('admin cria usuário Secretaria Hospitalar', como('adm').write('/usuarios/novo4', { nome: 'Nova Secretaria', login: 'secretaria2', cargo: 'Secretaria Hospitalar', ativo: true, primeiroAcesso: true }), true);
+esperar('admin define horário de visitas válido', como('adm').write('/configuracoes/visitaInicio', '14:00'), true);
+esperar('horário de visitas inválido é recusado', como('adm').write('/configuracoes/visitaFim', 'tarde'), false);
+esperar('recepcionista NÃO altera horário de visitas', como('rec').write('/configuracoes/visitaFim', '16:00'), false);
+esperar('registro com campo desconhecido é recusado', como('rec').write('/acompanhantes/n9', { ...novoReg('n9'), campoQualquer: 'x' }), false);
+esperar('usuário inativo NÃO lê o histórico', como('off').read('/acompanhantes'), false);
 
 console.log(falhas ? `\n${falhas} teste(s) de regras FALHARAM` : '\nTodas as regras se comportaram como esperado.');
 process.exit(falhas ? 1 : 0);

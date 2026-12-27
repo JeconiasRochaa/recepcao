@@ -11,6 +11,10 @@ export function SessionBar() {
   const { tema, alternar } = useTema();
   if (!perfil) return null;
   return (
+    <>
+    <button type="button" onClick={alternar} className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-label={tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}>
+      {tema === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </button>
     <M.Root>
       <M.Trigger asChild>
         <button className="group flex items-center gap-2 rounded-full border bg-card py-1 pl-1.5 pr-2.5 text-left shadow-card transition-colors hover:bg-muted" aria-label="Menu do usuário">
@@ -33,9 +37,6 @@ export function SessionBar() {
             </div>
           </div>
           <div className="p-1.5">
-            <M.Item onSelect={(e) => { e.preventDefault(); alternar(); }} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-muted">
-              {tema === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />} Tema {tema === 'dark' ? 'claro' : 'escuro'}
-            </M.Item>
             <M.Item onSelect={() => void logout()} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-danger outline-none data-[highlighted]:bg-danger-soft">
               <LogOut className="h-4 w-4" /> Sair do sistema
             </M.Item>
@@ -43,5 +44,6 @@ export function SessionBar() {
         </M.Content>
       </M.Portal>
     </M.Root>
+    </>
   );
 }

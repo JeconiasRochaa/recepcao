@@ -14,14 +14,14 @@ export function PacienteAutocomplete({ id, value, onChange, indice, onPick, inva
   const items = useMemo(() => buscarPacientes(indice, value), [indice, value]);
   return (
     <Combobox<SugPaciente>
-      id={id} value={value} onChange={onChange} items={items} itemKey={(p) => normalizar(p.nome)} invalid={invalid} placeholder="Nome do paciente" maxLength={120}
+      id={id} value={value} onChange={onChange} items={items} itemKey={(p) => p.chave} invalid={invalid} placeholder="Nome do paciente" maxLength={120}
       onPick={(p) => { onChange(p.nome); onPick?.(p); }}
       titulo="Pacientes já registrados"
       render={(p) => (
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold"><Destaque partes={destacar(p.nome, value)} /></p>
-            <p className="truncate text-xs text-muted-foreground">{p.setor}{p.leito ? ` · Leito ${p.leito}` : ''}</p>
+            <p className="truncate text-xs text-muted-foreground">{p.prontuario ? `Pront. ${p.prontuario} · ` : ''}{p.setor}{p.leito ? ` · Leito ${p.leito}` : ''}</p>
           </div>
           {p.presente && <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning" title={`Acompanhante atual: ${p.acompanhante}`}>Já tem acompanhante</span>}
         </div>
@@ -64,7 +64,7 @@ export function BuscaPresente({ presentes, selecionado, onSelect, onLimpar, auto
     if (selecionado) return [];
     if (normalizar(q).length < 2) return [...base].sort((a, b) => entradaTs(b) - entradaTs(a)).slice(0, 6);
     return base
-      .map((r) => ({ r, p: Math.max(...[r.nomeAcompanhante, r.nomePaciente, r.documento, r.leito].map((c) => pontuar(c ?? '', q))) }))
+      .map((r) => ({ r, p: Math.max(...[r.nomeAcompanhante, r.nomePaciente, r.documento, r.leito, r.prontuario].map((c) => pontuar(c ?? '', q))) }))
       .filter((x) => x.p > 0).sort((a, b) => b.p - a.p || entradaTs(b.r) - entradaTs(a.r)).slice(0, 8).map((x) => x.r);
   }, [q, base, selecionado]);
   return (
@@ -78,7 +78,7 @@ export function BuscaPresente({ presentes, selecionado, onSelect, onLimpar, auto
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold"><Destaque partes={destacar(r.nomeAcompanhante, q)} /></p>
-            <p className="truncate text-xs text-muted-foreground">{r.nomePaciente} · {r.setor}{r.leito ? ` · Leito ${r.leito}` : ''}</p>
+            <p className="truncate text-xs text-muted-foreground">{r.nomePaciente}{r.prontuario ? ` (pront. ${r.prontuario})` : ''} · {r.setor}{r.leito ? ` · Leito ${r.leito}` : ''}</p>
           </div>
           <TipoBadge tipo={r.tipo} />
         </div>

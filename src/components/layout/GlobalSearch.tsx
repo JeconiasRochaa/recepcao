@@ -26,13 +26,13 @@ export function GlobalSearch() {
   const resultados = useMemo(() => {
     const t = normalizar(q);
     if (t.length < 2) return [];
-    return todos.filter((r) => [r.nomeAcompanhante, r.nomePaciente, r.setor, r.leito, r.documento].some((c) => normalizar(c).includes(t))).slice(0, 8);
+    return todos.filter((r) => [r.nomeAcompanhante, r.nomePaciente, r.setor, r.leito, r.documento, r.prontuario].some((c) => normalizar(c).includes(t))).slice(0, 8);
   }, [q, todos]);
 
   const abrir = (i: number) => {
     const r = resultados[i];
     if (!r) return;
-    setAberto(false); setQ(''); dlg.historicoPaciente(r.nomePaciente);
+    setAberto(false); setQ(''); dlg.historicoPaciente(r);
   };
 
   return (
@@ -60,7 +60,7 @@ export function GlobalSearch() {
               className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 ${i === sel ? 'bg-muted' : ''}`}>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{r.nomeAcompanhante}</p>
-                <p className="truncate text-xs text-muted-foreground">{r.nomePaciente} · {r.setor}{r.leito ? ` · Leito ${r.leito}` : ''}</p>
+                <p className="truncate text-xs text-muted-foreground">{r.nomePaciente}{r.prontuario ? ` (${r.prontuario})` : ''} · {r.setor}{r.leito ? ` · Leito ${r.leito}` : ''}</p>
               </div>
               <TipoBadge tipo={r.tipo} /><StatusBadge status={r.status} />
             </li>

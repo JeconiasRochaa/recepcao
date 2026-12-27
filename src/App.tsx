@@ -22,7 +22,7 @@ import ConfiguracaoInicial from '@/pages/ConfiguracaoInicial';
 import Ativos from '@/pages/Ativos';
 import Nutricao from '@/pages/Nutricao';
 
-import { Bloqueios, Configuracoes, Diagnostico, Historico, Logs, Privacidade, Relatorios, Usuarios } from '@/lib/paginas';
+import { Bloqueios, Configuracoes, Declaracoes, Diagnostico, Historico, Logs, Mapa, Pendencias, Plantao, Privacidade, Relatorios, Usuarios } from '@/lib/paginas';
 
 function Protegida({ cap, children }: { cap: Capacidade; children: React.ReactNode }) {
   const { perfil } = useAuth();
@@ -40,15 +40,19 @@ function Raiz() {
       <DialogsProvider>
         <Routes>
             <Route element={<AppShell />}>
-              <Route index element={perfil.cargo === 'Nutrição' ? <Navigate to="/nutricao" replace /> : <Inicio />} />
+              <Route index element={perfil.cargo === 'Nutrição' ? <Navigate to="/nutricao" replace /> : perfil.cargo === 'NIR' ? <Navigate to="/mapa" replace /> : <Inicio />} />
               <Route path="painel" element={<Protegida cap="registrar"><Dashboard /></Protegida>} />
               <Route path="entrada" element={<Protegida cap="registrar"><RegistroForm tipo="acompanhante" /></Protegida>} />
               <Route path="visita" element={<Protegida cap="registrar"><RegistroForm tipo="visita" /></Protegida>} />
               <Route path="troca" element={<Protegida cap="registrar"><Troca /></Protegida>} />
               <Route path="saida" element={<Protegida cap="registrar"><Saida /></Protegida>} />
               <Route path="ativos" element={<Protegida cap="registrar"><Ativos /></Protegida>} />
-              <Route path="nutricao" element={<Nutricao />} />
-              <Route path="historico" element={<Protegida cap="registrar"><Historico /></Protegida>} />
+              <Route path="mapa" element={<Protegida cap="mapa"><Mapa /></Protegida>} />
+              <Route path="pendencias" element={<Protegida cap="registrar"><Pendencias /></Protegida>} />
+              <Route path="plantao" element={<Protegida cap="registrar"><Plantao /></Protegida>} />
+              <Route path="nutricao" element={<Protegida cap="nutricao"><Nutricao /></Protegida>} />
+              <Route path="historico" element={<Protegida cap="historico"><Historico /></Protegida>} />
+              <Route path="declaracoes" element={<Protegida cap="declaracao"><Declaracoes /></Protegida>} />
               <Route path="bloqueios" element={<Protegida cap="bloqueios"><Bloqueios /></Protegida>} />
               <Route path="relatorios" element={<Protegida cap="relatorios"><Relatorios /></Protegida>} />
               <Route path="usuarios" element={<Protegida cap="usuarios"><Usuarios /></Protegida>} />

@@ -8,6 +8,7 @@ import { auth, db, LOGIN_DOMAIN } from '@/lib/firebase';
 import { emailDeLogin } from '@/services/usuarios';
 import { registrarLog } from '@/services/logs';
 import { setPerfilAtual } from '@/services/sessao';
+import { CONFIG } from '@/lib/constants';
 import type { Perfil } from '@/types';
 
 /** Parte "usuário" do e-mail interno (admin@recepcao.hrpi.local -> admin). */
@@ -30,6 +31,15 @@ const Ctx = createContext<AuthCtx | null>(null);
 
 const MAX_TENTATIVAS = 5;
 const BLOQUEIO_MS = 15 * 60 * 1000;
+const CHAVE_BLOQUEIO = 'hrpi-bloqueio';
+const CHAVE_SESSAO = 'hrpi-sessao-inicio';
+
+/** O bloqueio por tentativas sobrevive a recarregar a página (a proteção definitiva é a do Firebase Authentication). */
+function lerBloqueio(): { n: number; ate: number } {
+  try { const v = JSON.parse(localStorage.getItem(CHAVE_BLOQUEIO) ?? ''); if (typeof v?.n === 'number' && typeof v?.ate === 'number') return v; } catch { /* sem armazenamento */ }
+  return { n: 0, ate: 0 };
+}
+function gravarBloqueio(v: { n: number; ate: number }) { try { localStorage.setItem(CHAVE_BLOQUEIO, JSON.stringify(v)); } catch { /* sem armazenamento */ } }
 
 /** Mensagens genéricas: não revelam se o usuário existe (evita enumeração de contas). */
 function mensagemErro(e: unknown): string {
@@ -46,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<EstadoAuth>('carregando');
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [erroAcesso, setErroAcesso] = useState<string | null>(null);
-  const tentativas = useRef({ n: 0, ate: 0 });
+  const tentativas = useRef(lerBloqueio());
   const loginRegistrado = useRef<string | null>(null);
 
   useEffect(() => {
@@ -92,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setPerfilAtual(p);
           setPerfil(p);
           setEstado('logado');
+          try { if (!sessionStorage.getItem(CHAVE_SESSAO)) sessionStorage.setItem(CHAVE_SESSAO, String(Date.now())); } catch { /* sem armazenamento */ }
           if (loginRegistrado.current !== user.uid) {
             loginRegistrado.current = user.uid;
             void registrarLog('login', 'Login realizado.');
@@ -116,10 +127,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await setPersistence(auth, browserSessionPersistence); // sessão vale só para esta aba
       await signInWithEmailAndPassword(auth, emailDeLogin(usuario), senha);
-      t.n = 0;
+      t.n = 0; gravarBloqueio(t);
     } catch (e) {
       t.n++;
-      if (t.n >= MAX_TENTATIVAS) { t.ate = Date.now() + BLOQUEIO_MS; t.n = 0; throw new Error('Muitas tentativas incorretas. Acesso bloqueado por 15 minutos.'); }
+      if (t.n >= MAX_TENTATIVAS) { t.ate = Date.now() + BLOQUEIO_MS; t.n = 0; gravarBloqueio(t); throw new Error('Muitas tentativas incorretas. Acesso bloqueado por 15 minutos.'); }
+      gravarBloqueio(t);
       throw new Error(mensagemErro(e));
     }
   }, []);
@@ -127,8 +139,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async (motivo?: string) => {
     const p = auth.currentUser;
     if (p) await registrarLog('logout', motivo ?? 'Logout realizado.').catch(() => undefined);
+    try { sessionStorage.removeItem(CHAVE_SESSAO); } catch { /* sem armazenamento */ }
     await signOut(auth);
   }, []);
+
+  // Duração máxima da sessão: mesmo com uso contínuo, exige novo login
+  useEffect(() => {
+    if (estado !== 'logado') return;
+    const id = window.setInterval(() => {
+      let ini = 0;
+      try { ini = Number(sessionStorage.getItem(CHAVE_SESSAO)); } catch { /* sem armazenamento */ }
+      if (ini && Date.now() - ini > CONFIG.SESSION_MAX_MS) void logout('Sessão encerrada: tempo máximo de uso atingido.');
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [estado, logout]);
 
   const configurarPrimeiroAdmin = useCallback(async (nome: string) => {
     const user = auth.currentUser;

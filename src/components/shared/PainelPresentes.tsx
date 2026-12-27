@@ -21,7 +21,7 @@ export function PainelPresentes({ presentes, titulo = 'No hospital agora', filtr
               <>
                 <div className="min-w-0 flex-1 text-left">
                   <p className="truncate text-sm font-semibold">{r.nomeAcompanhante}</p>
-                  <p className="truncate text-xs text-muted-foreground">{r.nomePaciente} · {r.setor}{r.leito ? ` · ${r.leito}` : ''}</p>
+                  <p className="truncate text-xs text-muted-foreground">{r.nomePaciente}{r.prontuario ? ` (pront. ${r.prontuario})` : ''} · {r.setor}{r.leito ? ` · ${r.leito}` : ''}</p>
                   <p className="text-[11px] text-muted-foreground">{exibirDataHora(r.dataEntrada, r.horaEntrada)}</p>
                 </div>
                 <TipoBadge tipo={r.tipo} />
